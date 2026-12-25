@@ -197,3 +197,11 @@ def test_vmstat_file_that_is_still_being_written(analyse):
         text += f"zzz <12/01/2026 09:00:{i * 5:02d}> Count:{i}\n" + "\n".join(VM.split("\n")[0:2]).replace("--time-- ", "") + "\n99  0      0 1 1 1    0    0     1     2  100  200 10  5 85  0  0\n" + (f" {i}  0      0 1 1 1    0    0     1     2  100  200 10  5 85  0  0\n" if i < 5 else "")
     r = of(analyse("vmstat", {name("Vmstat"): text}), "r")
     assert r.v.tolist() == [0, 1, 2, 3, 4] and r.t.tolist() == [ms("2026-12-01 09:00:00") + 5000 * i for i in range(5)]
+
+
+def test_a_date_that_does_not_exist_is_never_guessed(analyse):
+    """02-30 must not turn into the 2nd of March. A sample between good ones is left out, not moved."""
+    good = [f"zzz <12/01/2026 09:0{i}:00> Count:0\n===/usr/bin/rds-info -c===\nCounters:\n   send_queue_full   {5 + i}\n" for i in range(3)]
+    bad = "zzz <02/30/2026 09:05:00> Count:0\n===/usr/bin/rds-info -c===\nCounters:\n   send_queue_full   900\n"
+    res = analyse("rds", {name("RDSinfo"): HEAD.format(start="12/01/2026 09:00:00", mod="RDSinfo") + "".join(good) + bad})
+    assert max(int(t) for s in res.series for t in s.t) == ms("2026-12-01 09:02:00")

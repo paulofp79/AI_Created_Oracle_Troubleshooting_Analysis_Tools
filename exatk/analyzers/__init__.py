@@ -94,7 +94,7 @@ _TOOLS = [
          _exa("ECStatJSON"), options=(
              _opt("mode", "Values in the file", "Normally found from the data.", "select",
                   values=[["", "find out"], ["counters", "counters since start"], ["rates", "already per second"]]),)),
-    Tool("cellmetrics", "Cell metrics", "Storage", "Output of `list metrichistory` against one table of limits, with the worst cell or disk of each metric.",
+    Tool("cellmetrics", "Cell metrics", "Storage", "Output of LIST METRICHISTORY against one table of limits, with the worst cell or disk of each metric.",
          "cellcli, exacli or dcli output with metric, object, value and time, separated by tabs or spaces"),
     Tool("flashcache", "Flash cache content", "Storage", "What fills the flash cache: databases, objects, hit ratio and balance between cells.",
          "CSV of scripts/extract_flashcache.sh, or an export of the view fc_by_object", options=(

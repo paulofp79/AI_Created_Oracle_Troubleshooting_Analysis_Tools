@@ -4,10 +4,13 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 
-from .. import validators as v
+from .. import report, validators as v
+from ..analyzers.base import clock
 from ..ingest.unpack import remove_tree
+from . import runs
 from .deps import actor, db, get_case, is_admin, jobs, may_delete, settings
 
 router = APIRouter(prefix="/api/cases", tags=["cases"])
@@ -109,3 +112,22 @@ def delete_note(case_id: int, note_id: int, request: Request):
     db(request).delete_note(note_id)
     db(request).audit(actor(request), "note_deleted", case_id, {"author": note["author"]})
     return list_notes(case_id, request)
+
+
+# ---- report --------------------------------------------------------------------------------------
+@router.get("/{case_id}/report")
+def case_report(case_id: int, request: Request, start: int | None = None, end: int | None = None, notes: bool = True, download: bool = False):
+    """The case as one HTML file. With start and end it covers that time only."""
+    case, d = get_case(request, case_id), db(request)
+    if (start is None) != (end is None) or (start is not None and end <= start):
+        raise HTTPException(status_code=422, detail="the window ends before it starts")
+    ov = runs.overview(case_id, request)
+    window = (start, end) if start is not None else None
+    moved = window or ov["busiest"]
+    changed = runs.changes(case_id, moved[0], moved[1], request, 15)["changes"] if moved else []
+    page = report.render(case, ov, d.notes(case_id) if notes else None, changed, moved, jobs(request).data, d.files(case_id), window, actor(request))
+    d.audit(actor(request), "report_made", case_id, {"notes": notes, **({"window": [clock(start), clock(end)]} if window else {})})
+    headers = {"Content-Security-Policy": report.POLICY}
+    if download:
+        headers["Content-Disposition"] = f'attachment; filename="{report.file_name(case)}"'
+    return HTMLResponse(page, headers=headers)

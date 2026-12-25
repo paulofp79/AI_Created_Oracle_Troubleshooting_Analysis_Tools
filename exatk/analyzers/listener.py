@@ -109,7 +109,7 @@ def analyze(files: list[SourceFile], ctx: Context) -> Result:
         for m in EVENT.finditer(text):
             t = logs.time_ms(m.group(1) or m.group(3), m.group(2) or m.group(4))
             if t is not None and lo <= t <= hi and len(changes) < MAX_ROWS:
-                changes.append([t, host, m.group(5).lower(), m.group(6).strip(" *").strip()[:300]])
+                changes.append([t, host, m.group(5).lower(), re.sub(r"\s*\*\s*0\s*$", "", m.group(6)).strip(" *")[:300]])
         if ends:
             window += [min(ends), max(ends)]
         if not n and not ends:

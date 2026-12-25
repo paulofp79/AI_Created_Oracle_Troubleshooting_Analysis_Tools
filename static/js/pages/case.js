@@ -1,5 +1,5 @@
 // One case: title bar, time window, tabs, and the page of the tab on show.
-import { del, get, patch, post, put } from "../api.js";
+import { del, get, patch, post, put, query } from "../api.js";
 import { clock, confirm, errorBox, fail, field, fill, h, lasted, modal, select, span, toast, when } from "../ui.js";
 import { go, parse, title } from "../app.js";
 import { STATUS, caseForm } from "./cases.js";
@@ -49,6 +49,7 @@ export async function show(root, parts, q) {
       h("span", { class: "muted small" }, [info.system, info.sr && `SR ${info.sr}`, `owner ${info.owner}`].filter(Boolean).join(" · ")), info.tags.map((t) => h("span", { class: "tag" }, t)),
       h("button", { type: "button", class: "small", onclick: edit }, "Edit"),
       h("button", { type: "button", class: "small", onclick: () => ctx.note() }, "Add note"),
+      h("button", { type: "button", class: "small", onclick: reportForm }, "Report"),
       range ? h("span", { class: "window" }, h("button", { type: "button", class: `small ${ctx.win ? "primary" : ""}`, title: "Choose a time window", onclick: pickWindow }, `${ctx.win ? "" : "Whole capture: "}${span(...range)} (${lasted(range[1] - range[0])})`),
         ctx.win ? h("button", { type: "button", class: "small", onclick: () => ctx.setWin(null) }, "Show all") : null) : null);
     title(`#${id} ${info.title}`);
@@ -112,6 +113,16 @@ export async function show(root, parts, q) {
       info.can_delete ? h("button", { type: "button", class: "danger", style: { marginRight: "auto" }, onclick: () => { close(); confirm("Delete this case?", `"${info.title}" is deleted for everyone, with its files, results and notes. This cannot be undone.`, "Delete case", async () => { await del(`/api/cases/${id}`); go("/cases"); }); } }, "Delete case") : null,
       h("button", { type: "button", onclick: close }, "Cancel"), h("button", { type: "submit", class: "primary" }, "Save")],
     { onsubmit: async (close) => { info = await patch(`/api/cases/${id}`, { ...form.read(), conclusion: conclusion.value }); close(); drawBar(); if (tab === "overview") page?.updated?.(); } });
+  }
+
+  function reportForm() {
+    const notes = h("input", { type: "checkbox", checked: true }), only = h("input", { type: "checkbox", checked: Boolean(ctx.win) });
+    const url = (download) => `/api/cases/${id}/report${query({ ...(only.checked ? ctx.params() : {}), notes: String(notes.checked), download: download ? 1 : "" })}`;
+    modal("Report of this case", [h("p", null, "One HTML file with the conclusion, the timeline, every finding with its chart, what changed most, and the key metrics. It needs no other files and no internet. Print it from the browser to get a PDF."),
+      h("div", { style: { display: "grid", gap: "8px" } }, h("label", { class: "check" }, notes, "With the notes of the team"), ctx.win ? h("label", { class: "check" }, only, `Only the time window ${span(...ctx.win)}`) : null),
+      h("p", { class: "fine" }, "The report holds host names and log lines from the files. Findings set to “Ignore” are left out.")],
+    (close) => [h("button", { type: "button", onclick: close }, "Close"), h("button", { type: "button", onclick: () => { location.href = url(true); } }, "Download"), h("button", { type: "submit", class: "primary" }, "Open")],
+    { onsubmit: async (close) => { window.open(url(false), "_blank", "noopener"); close(); } });
   }
 
   function pickWindow() {

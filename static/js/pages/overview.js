@@ -10,7 +10,7 @@ export function findingView(ctx, f, { tool = true, after } = {}) {
   const mark = async (m) => { try { await patch(`/api/cases/${ctx.id}/findings/${f.id}`, { mark: f.mark === m ? null : m }); await ctx.refresh(); after?.(); } catch (e) { fail(e); } };
   const pad = Math.max((f.t_to - f.t_from) * 0.2, 120e3);
   return h("div", { class: `finding ${f.mark === "ignore" ? "ignored" : f.mark === "cause" ? "cause" : ""}` }, h("div", null, sev(f.severity)),
-    h("div", { class: "body" }, h("div", null, h("span", { class: "ttl" }, f.title), f.mark === "cause" ? h("span", { class: "tag", style: { marginLeft: "8px" } }, `cause, marked by ${f.mark_by}`) : null),
+    h("div", { class: "body" }, h("div", null, h("span", { class: "ttl" }, f.title), f.mark === "cause" ? h("span", { class: "tag", style: { marginLeft: "8px" } }, `cause, marked by ${f.marked_by}`) : null),
       h("div", { class: "meta" }, [tool ? h("a", { href: ctx.href(f.kind) }, ctx.tool(f.kind).title) : null, f.host || null, f.entity || null, f.t_from !== null ? h("button", { type: "button", class: "linkbtn", title: "Show this period in every chart", onclick: () => ctx.setWin([f.t_from - pad, f.t_to + pad]) }, span(f.t_from, f.t_to)) : null]
         .filter(Boolean).flatMap((x, i) => (i ? [" · ", x] : [x]))),
       h("div", { class: "detail" }, f.detail), f.advice ? h("div", { class: "advice" }, f.advice) : null),

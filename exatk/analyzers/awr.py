@@ -249,7 +249,7 @@ def _events(res: Result, now: Period, then: Period | None, ranked: list[str], sh
             t, _, db = now.model.delta("DB time", inst)
             part = np.nansum([now.events.delta(e, inst)[2][:, 1] for e in chosen], axis=0)
             with np.errstate(divide="ignore", invalid="ignore"):
-                shares.append(Series("wait:aas", "Share of DB time", "%", t, np.where(db[:, 0] / 1e6 > 60, 100 * part / db[:, 0], np.nan), "", host))
+                shares.append(Series("wait:aas", "Share of DB time", "%", t, np.where(db[:, 0] / 1e6 > 60, 100 * part / db[:, 0], np.nan), chosen[0] if len(chosen) == 1 else "", host))
         if shares:
             res.check("wait:aas", title, limits.warn(key), limits.crit(key), advice, 1, series=shares, together=True)
     # ---- health of the global cache
