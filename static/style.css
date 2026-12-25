@@ -160,8 +160,8 @@ label.field input { background: var(--page); }
 .nav a { padding: 5px 10px; border-radius: 6px; color: var(--ink-2); }
 .nav a:hover { background: var(--surface-2); text-decoration: none; }
 .nav a.active { color: var(--ink); background: var(--surface-2); font-weight: 600; }
-.tabs { position: sticky; top: 47px; z-index: 19; flex-wrap: nowrap; scrollbar-width: thin; }
-.tabs a { flex-shrink: 0; border-bottom: 2px solid transparent; padding: 9px 11px; color: var(--ink-2); white-space: nowrap; }
+.tabs { position: sticky; top: 47px; z-index: 19; }
+.tabs a { flex-shrink: 0; border-bottom: 2px solid transparent; padding: 7px 9px; color: var(--ink-2); white-space: nowrap; }
 .tabs a:hover { color: var(--ink); text-decoration: none; }
 .tabs a.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
 .tabs .sep { flex-shrink: 0; align-self: center; width: 1px; height: 18px; background: var(--grid); margin: 0 6px; }
@@ -268,3 +268,13 @@ main > .error { margin: 0 0 12px; }
 .facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
 .facts dt { color: var(--ink-2); } .facts dd { margin: 0; overflow-wrap: anywhere; }
 .help p, .help li { max-width: 860px; }
+.netgrid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 14px; margin-top: 6px; }
+.routes { max-height: 490px; overflow-y: auto; border-left: 1px solid var(--grid); padding-left: 10px; }
+.routes button { display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; width: 100%; border: 0; background: none; border-radius: 6px; text-align: left; padding: 5px 6px; }
+.routes button:hover, .routes button[aria-pressed="true"] { background: var(--grid); }
+.routes .bar { grid-column: 1 / -1; height: 4px; }
+.routes .bar i { display: block; height: 100%; border-radius: 2px; }
+@media (max-width: 900px) { .netgrid { grid-template-columns: minmax(0, 1fr); } .routes { border-left: 0; padding-left: 0; max-height: 280px; } }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; flex-shrink: 0; }
+.changed td:nth-child(-n+2) { white-space: normal; max-width: 230px; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .tabs { flex-wrap: nowrap; scrollbar-width: thin; } }

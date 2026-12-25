@@ -17,9 +17,9 @@ conversion. The browser shows them the same way, so 10:42 on screen is 10:42 in 
 from __future__ import annotations
 
 import bz2
-import gzip
 import lzma
 import math
+import zlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -74,22 +74,42 @@ class SourceFile:
     name: str
     host: str = ""
     meta: dict[str, Any] = field(default_factory=dict)
+    damaged: bool = False
 
     def bytes(self) -> bytes:
-        """The content, decompressed. The format is taken from the first bytes, not from the name."""
+        """The content, decompressed. The format is taken from the first bytes, not from the name.
+
+        A file cut short while it was copied still gives what it holds; `damaged` then says so."""
         raw = self.path.read_bytes()
-        try:
-            if raw[:6] == b"\xfd7zXZ\x00":
-                raw = lzma.decompress(raw)
-            elif raw[:3] == b"BZh":
-                raw = bz2.decompress(raw)
-            elif raw[:2] == b"\x1f\x8b":
-                raw = gzip.decompress(raw)
-        except (lzma.LZMAError, OSError, EOFError, ValueError) as exc:
-            raise ValueError(f"damaged compressed file ({exc})") from exc
-        if len(raw) > MAX_TEXT:
-            raise ValueError("larger than 1 GiB when decompressed")
-        return raw
+        new: Callable[[], Any] | None = None
+        if raw[:6] == b"\xfd7zXZ\x00":
+            new = lzma.LZMADecompressor
+        elif raw[:3] == b"BZh":
+            new = bz2.BZ2Decompressor
+        elif raw[:2] == b"\x1f\x8b":
+            new = lambda: zlib.decompressobj(31)  # noqa: E731
+        if new is None:
+            return raw
+        out, size = [], 0
+        while raw:
+            d = new()
+            try:
+                # in pieces, so that a small file cannot unpack to more than the limit
+                chunk = d.decompress(raw, MAX_TEXT - size + 1)
+            except (lzma.LZMAError, OSError, EOFError, ValueError, zlib.error) as exc:
+                if not out:
+                    raise ValueError(f"damaged compressed file ({exc})") from exc
+                self.damaged = True
+                break
+            out.append(chunk)
+            size += len(chunk)
+            if size > MAX_TEXT:
+                raise ValueError("larger than 1 GiB when decompressed")
+            if not d.eof:
+                self.damaged = True
+                break
+            raw = d.unused_data.lstrip(b"\x00")
+        return b"".join(out)
 
     def text(self) -> str:
         raw = self.bytes()
@@ -188,7 +208,8 @@ class Result:
         self.kpis: list[dict[str, Any]] = []
         self.findings: list[dict[str, Any]] = []
         self.warnings: list[str] = []
-        self.data: dict[str, Any] = {}       # anything a special page needs
+        self.data: dict[str, Any] = {}       # anything a special page needs, sent with the page
+        self.extras: dict[str, Any] = {}     # the same, but larger: the page asks for it by name
 
     # ---- building ------------------------------------------------------------------------------
     def add(self, metric: str, label: str, unit: str, t: Any, v: Any, entity: str = "", host: str = "",
@@ -311,10 +332,29 @@ class Result:
                 tab["rows"] = [[x + ms if i in cols and x is not None else x for i, x in enumerate(row)]
                                for row in tab["rows"]]
 
+        for extra in self.extras.values():
+            if "times" in extra:
+                extra["times"] = [x + ms for x in extra["times"]]
+
     def window(self) -> tuple[int | None, int | None]:
         starts = [int(s.t[0]) for s in self.series] + [f["t_from"] for f in self.findings if f["t_from"] is not None]
         ends = [int(s.t[-1]) for s in self.series] + [f["t_to"] for f in self.findings if f["t_to"] is not None]
         return (min(starts), max(ends)) if starts else (None, None)
+
+
+def each_text(files: Sequence[SourceFile], ctx: Context, res: Result) -> Iterable[tuple[SourceFile, str]]:
+    """The files one after the other. One that cannot be read is reported and does not stop the rest."""
+    for i, f in enumerate(files, 1):
+        try:
+            text = f.text()
+        except (OSError, ValueError) as exc:
+            res.warn(f"{f.name}: {exc}")
+            text = ""
+        if f.damaged:
+            res.warn(f"{f.name}: the file is cut short; its readable part was used.")
+        if text:
+            yield f, text
+        ctx.progress(i, f.name)
 
 
 def counter_rates(t: np.ndarray, c: np.ndarray, max_gap_ms: float | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray, int]:

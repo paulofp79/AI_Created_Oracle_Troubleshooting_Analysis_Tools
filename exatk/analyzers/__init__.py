@@ -24,6 +24,14 @@ class Tool:
     def analyzer(self) -> Callable:
         return import_module(f"exatk.analyzers.{self.module or self.kind}").analyze
 
+    def run(self, files: list, ctx: Any) -> Any:
+        """Analyse the files and apply what every tool shares."""
+        res = self.analyzer()(files, ctx)
+        if not res.series and not any(t["rows"] for t in res.tables.values()) and not res.warnings:
+            res.warn("These files hold no data this tool can read.")
+        res.shift(ctx.number("shift_minutes", 0))
+        return res
+
 
 def _opt(key: str, label: str, help: str, type: str = "number", **extra: Any) -> dict[str, Any]:
     return {"key": key, "label": label, "help": help, "type": type, **extra}
@@ -56,8 +64,8 @@ _TOOLS = [
     # ---- Storage
     Tool("iostat", "Iostat", "Storage", "Throughput, IOPS, latency and queue of every device, with latency findings.",
          _exa("Iostat"), options=(
-             _opt("flash_ms", "Flash latency limit (ms)", "Warning limit for flash and NVMe devices. Default 1."),
-             _opt("disk_ms", "Disk latency limit (ms)", "Warning limit for other devices. Default 20."))),
+             _opt("flash_ms", "Flash latency limit (ms)", "Warning limit for flash and NVMe devices; twice this value is critical. Default 5."),
+             _opt("disk_ms", "Disk latency limit (ms)", "Warning limit for hard disks and other devices; twice this value is critical. Default 25."))),
     Tool("diskinfo", "Disk counters", "Storage", "Rates from /proc/diskstats, for hosts without Iostat files.", _exa("Diskinfo")),
     Tool("nfsiostat", "NFS", "Storage", "Operations, throughput, retransmissions and latency per NFS mount.", _exa("Nfsiostat")),
     Tool("acfs", "ACFS", "Storage", "Space, state and changes of ACFS file systems.", _exa("Acfs")),

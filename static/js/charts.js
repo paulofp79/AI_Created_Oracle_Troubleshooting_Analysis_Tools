@@ -13,7 +13,7 @@ const resizer = new ResizeObserver((list) => { for (const e of list) e.target._c
 function sweep() { for (const c of live) if (!c.el.isConnected) { resizer.unobserve(c.el); c.chart.dispose(); live.delete(c); } }
 export function redrawAll() { for (const c of live) c.draw(); }
 
-function mount(el, build) {
+export function mount(el, build) {
   let chart = el._chart;
   if (!chart) {
     sweep();
@@ -33,7 +33,7 @@ function timeLabel(from, to) {
   const long = to - from > 36 * 3600e3, fine = to - from < 5 * 60e3;
   return (ms) => (long ? `${clock(ms, "date").slice(5)} ${clock(ms, "min")}` : clock(ms, fine ? "time" : "min"));
 }
-const tipBox = () => ({ backgroundColor: css("--surface"), borderColor: css("--border"), borderWidth: 1, padding: [6, 10], textStyle: { color: css("--ink"), fontSize: 12.5 }, confine: true, extraCssText: "box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:460px" });
+export const tipBox = () => ({ backgroundColor: css("--surface"), borderColor: css("--border"), borderWidth: 1, padding: [6, 10], textStyle: { color: css("--ink"), fontSize: 12.5 }, confine: true, extraCssText: "box-shadow:0 4px 14px rgba(0,0,0,.18);max-width:460px" });
 
 const compact = (unit) => (v) => {
   if (unit === "bytes" || unit === "B/s") return withUnit(v, "bytes") + (unit === "B/s" ? "/s" : "");
@@ -126,7 +126,8 @@ export function heatChart(el, data, { onRow, limits } = {}) {
   const cells = [];
   let max = 0;
   rows.forEach((r, y) => r.v.forEach((v, x) => { if (v !== null) { cells.push([x, y, v]); if (v > max) max = v; } }));
-  if (data.unit === "%") max = 100;
+  if (data.unit === "%" && max <= 100) max = 100;
+  else if (data.cap) max = data.cap;
   else if (limits?.length) max = Math.max(max, limits[0]);
   el.style.height = `${Math.max(90, 46 + rows.length * (rows.length > 60 ? 9 : 17))}px`;
   const label = timeLabel(data.x[0], data.x[data.x.length - 1] + data.width);
@@ -141,6 +142,6 @@ export function heatChart(el, data, { onRow, limits } = {}) {
   }));
   chart.off("click");
   if (onRow) chart.on("click", (p) => onRow(rows[p.value[1]]));
-  return max;
+  return [max, data.cap && max === data.cap];
 }
-export const heatKey = (max, unit) => h("span", { class: "sub row", style: { gap: "6px" } }, "0", h("span", { style: { width: "110px", height: "9px", borderRadius: "2px", background: `linear-gradient(90deg, ${HEAT.map((i) => `var(--heat-${i})`).join(",")})` } }), withUnit(max, unit));
+export const heatKey = ([max, over], unit) => h("span", { class: "sub row", style: { gap: "6px" } }, "0", h("span", { style: { width: "110px", height: "9px", borderRadius: "2px", background: `linear-gradient(90deg, ${HEAT.map((i) => `var(--heat-${i})`).join(",")})` } }), withUnit(max, unit) + (over ? " and more" : ""));

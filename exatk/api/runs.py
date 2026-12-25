@@ -7,7 +7,7 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from fastapi import APIRouter, HTTPException, Request
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from pydantic import BaseModel
 
 from ..analyzers import GROUPS, TOOLS, catalog, options
@@ -160,6 +160,15 @@ def table(run_id: int, name: str, request: Request, q: str = "", sort: str = "",
         return data.page(name, q[:200], sort, desc, min(max(limit, 1), 5000), max(offset, 0), start, end, {key: value} if key else None)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail="there is no such table") from exc
+
+
+@router.get("/runs/{run_id}/extra/{name}")
+def extra(run_id: int, name: str, request: Request):
+    run, _ = _data(request, run_id)
+    path = jobs(request).folder(run) / f"extra-{name}.json.gz"
+    if not name.isidentifier() or not path.is_file():
+        raise HTTPException(status_code=404, detail="this run has no such data")
+    return Response(path.read_bytes(), media_type="application/json", headers={"Content-Encoding": "gzip"})
 
 
 def csv_lines(header: list[str], rows: Any) -> Iterator[str]:

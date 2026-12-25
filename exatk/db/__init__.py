@@ -165,7 +165,11 @@ class Database:
 
     def add_file(self, case_id: int, name: str, kind: str, size: int, sha256: str, stored: str, uploaded_by: str,
                  host: str = "", archive: str | None = None, meta: dict[str, Any] | None = None) -> int | None:
-        """None when the same content is already in the case under the same name."""
+        """None when the same file is already in the case, whatever folder or archive it came from. Two files with the
+        same content and other names are both kept: the name says which host it is."""
+        base = name.rsplit("/", 1)[-1]
+        if any(r["name"].rsplit("/", 1)[-1] == base for r in self._all("SELECT name FROM files WHERE case_id = ? AND sha256 = ?", (case_id, sha256))):
+            return None
         cur = self.conn.execute(
             "INSERT OR IGNORE INTO files(case_id, name, archive, kind, host, size, sha256, stored, meta_json, uploaded_by, "
             "uploaded_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",

@@ -3,6 +3,7 @@
   result.json        series index, tables index, cards, KPIs, warnings
   series.npz         t<n> (times, shared by series with the same clock) and v<n> (values)
   tables/<name>.gz   rows as JSON
+  extra-<name>.json.gz  data of a special card
 
 The browser never gets more points than it can draw. Reduction keeps the lowest and the highest value of every
 bucket, so a one-sample spike in seven hours is still on the chart."""
@@ -59,6 +60,9 @@ def write_result(folder: Path, res: Result) -> dict[str, Any]:
         with gzip.open(folder / "tables" / f"{name}.gz", "wt", encoding="utf-8", compresslevel=4) as fh:
             json.dump(rows, fh, default=_default, allow_nan=False)
         tables[name] = {"title": tab["title"], "columns": tab["columns"], "rows": len(rows)}
+    for name, value in res.extras.items():
+        with gzip.open(folder / f"extra-{name}.json.gz", "wt", encoding="utf-8", compresslevel=5) as fh:
+            json.dump(value, fh, default=_default, allow_nan=False, separators=(",", ":"))
     start, end = res.window()
     meta = {"series": index, "tables": tables, "cards": res.cards, "kpis": res.kpis, "warnings": res.warnings,
             "data": res.data, "start": start, "end": end, "hosts": sorted({s.host for s in res.series if s.host})}
@@ -184,9 +188,13 @@ class RunData:
             if not np.isnan(cells).all():
                 out.append((float(np.nanmax(cells)), float(np.nanmean(cells)), s, cells))
         out.sort(key=lambda r: (r[0], r[1]), reverse=True)
+        # one outlier must not turn the rest of the picture into a single shade: the scale ends near the 99th percentile
+        every = np.concatenate([c[~np.isnan(c)] for _, _, _, c in out]) if out else np.zeros(1)
+        cap = float(np.percentile(every, 99))
+        cap = None if every.max() <= 3 * cap or cap <= 0 else float(f"{2 * cap:.2g}")
         many = len({s["host"] for s in chosen}) > 1
         return {"x": [int(t0 + (t1 - t0) * i / cols) for i in range(cols)], "width": (t1 - t0) / cols, "total": len(out),
-                "unit": chosen[0]["unit"], "label": chosen[0]["label"],
+                "unit": chosen[0]["unit"], "label": chosen[0]["label"], "cap": cap,
                 "rows": [{"id": s["id"], "name": (f"{s['host']} · " if many else "") + (s["entity"] or s["label"]),
                           "v": rounded(c, 4)} for _, _, s, c in out[:rows]]}
 

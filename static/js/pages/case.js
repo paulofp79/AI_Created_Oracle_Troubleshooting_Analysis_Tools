@@ -5,6 +5,7 @@ import { go, parse, title } from "../app.js";
 import { STATUS, caseForm } from "./cases.js";
 import * as overview from "./overview.js";
 import * as toolPage from "./tool.js";
+import "./rdsnet.js";
 import * as files from "./files.js";
 
 export async function show(root, parts, q) {

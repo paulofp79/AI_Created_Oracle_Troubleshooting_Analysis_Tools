@@ -123,9 +123,10 @@ export function show(root, ctx) {
     try { r = await get(`/api/cases/${ctx.id}/changes`, { start: win[0], end: win[1], limit: 60 }); } catch (e) { fill(changed, errorBox(e)); return; }
     if (mine !== seq) return;
     const plot = h("div", { class: "chart h260", hidden: true });
-    const table = (rows) => plainTable([{ label: "Metric" }, { label: "Where" }, { label: "Tool" }, { label: "Otherwise", type: "num" }, { label: "In the window", type: "num" }, { label: "Peak", type: "num" }, { label: "Change" }],
-      rows.map((c) => Object.assign([c.label, [c.host, c.entity].filter(Boolean).join(" · ") + (c.similar ? ` (+${c.similar} similar)` : ""), ctx.tool(c.kind).title, withUnit(c.outside, c.unit), withUnit(c.inside, c.unit), withUnit(c.peak, c.unit),
-        c.outside > 0 && c.inside / c.outside >= 1.05 ? `× ${num(c.inside / c.outside, 3)}` : c.outside > 0 ? `${num(100 * (c.inside / c.outside - 1), 3)}%` : "new"], { c })),
+    const hosts = new Set(ctx.ov.kinds.flatMap((k) => k.run?.summary?.hosts || [])), where = (c) => [hosts.size > 1 || !c.entity ? c.host : "", c.entity].filter(Boolean).join(" · ");
+    const table = (rows) => plainTable([{ label: "Metric" }, { label: "Where" }, { label: "Change", type: "num" }, { label: "Otherwise", type: "num" }, { label: "In window", type: "num" }, { label: "Peak", type: "num" }],
+      rows.map((c) => Object.assign([h("span", null, c.label, h("span", { class: "muted small" }, ` ${ctx.tool(c.kind).title}`)), where(c) + (c.similar ? ` (+${c.similar} similar)` : ""),
+        c.outside > 0 && c.inside / c.outside >= 1.05 ? `× ${num(c.inside / c.outside, 3)}` : c.outside > 0 ? `${num(100 * (c.inside / c.outside - 1), 3)}%` : "new", withUnit(c.outside, c.unit), withUnit(c.inside, c.unit), withUnit(c.peak, c.unit)], { c })),
       { onRow: async ({ c }) => {
         try {
           const s = (await get(`/api/runs/${c.run}/series`, { ids: c.id, points: 1500 })).series[0];
@@ -134,7 +135,7 @@ export function show(root, ctx) {
         } catch (e) { fail(e); }
       } });
     let more = false;
-    const body = h("div"), draw = () => fill(body, table(more ? r.changes : r.changes.slice(0, 10)), r.changes.length > 10 && !more ? h("button", { type: "button", class: "small", style: { marginTop: "8px" }, onclick: () => { more = true; draw(); } }, `Show ${num(r.changes.length)}`) : null);
+    const body = h("div", { class: "changed" }), draw = () => fill(body, table(more ? r.changes : r.changes.slice(0, 10)), r.changes.length > 10 && !more ? h("button", { type: "button", class: "small", style: { marginTop: "8px" }, onclick: () => { more = true; draw(); } }, `Show ${num(r.changes.length)}`) : null);
     draw();
     fill(changed, card("What changed most", `${span(...win)} compared with the rest of the capture${ctx.win ? "" : " (the busiest period; choose another on the timeline)"}. Click a row to see it.`,
       r.changes.length ? [plot, body] : empty("No metric moved noticeably in this window.")));

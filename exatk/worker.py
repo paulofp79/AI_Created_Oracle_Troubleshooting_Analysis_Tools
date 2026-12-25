@@ -26,8 +26,7 @@ def main(spec_path: str) -> int:
                   report=lambda done, name: say(done=done, file=name))
     try:
         os.nice(5)
-        result = tool(spec["kind"]).analyzer()(files, ctx)
-        result.shift(ctx.number("shift_minutes", 0))
+        result = tool(spec["kind"]).run(files, ctx)
         out = Path(spec["out"])
         meta = write_result(out, result)
         (out / "findings.json").write_text(json.dumps(result.findings), encoding="utf-8")
