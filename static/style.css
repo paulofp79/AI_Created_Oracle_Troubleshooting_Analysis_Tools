@@ -278,3 +278,4 @@ main > .error { margin: 0 0 12px; }
 .sw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; flex-shrink: 0; }
 .changed td:nth-child(-n+2) { white-space: normal; max-width: 230px; overflow-wrap: anywhere; }
 @media (max-width: 760px) { .tabs { flex-wrap: nowrap; scrollbar-width: thin; } }
+table.data td.wrap { min-width: 220px; }

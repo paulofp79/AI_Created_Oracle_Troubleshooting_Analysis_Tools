@@ -260,12 +260,17 @@ class Result:
         return [s for s in self.series if s.metric == metric and (host is None or s.host == host)]
 
     def check(self, metric: str, title: str, warn: float | None = None, crit: float | None = None, advice: str = "",
-              min_samples: int = 3, below: bool = False, series: Iterable[Series] | None = None, note: str = "") -> None:
-        """One finding per host when a metric stays past its limit, naming the worst entities and the periods."""
+              min_samples: int = 3, below: bool = False, series: Iterable[Series] | None = None, note: str = "", together: bool = False) -> None:
+        """One finding per host when a metric stays past its limit, naming the worst entities and the periods.
+
+        `together` gives one finding for all hosts: twelve cells with the same problem are one problem."""
         chosen = list(series) if series is not None else self.of(metric)
-        for host in dict.fromkeys(s.host for s in chosen):
+
+        def name(s: Series) -> str:
+            return " ".join(x for x in (s.host if together else "", s.entity) if x)
+        for host in [""] if together else dict.fromkeys(s.host for s in chosen):
             hits = []
-            for s in (x for x in chosen if x.host == host):
+            for s in (x for x in chosen if together or x.host == host):
                 past = (lambda lim: s.v <= lim) if below else (lambda lim: s.v >= lim)
                 bad = spans_where(s.t, s.v, past(warn if warn is not None else crit), min_samples, below)
                 worst = spans_where(s.t, s.v, past(crit), min_samples, below) if crit is not None else []
@@ -283,18 +288,18 @@ class Result:
             step = float(np.median(np.diff(s.t))) if len(s.t) > 1 else 0
             lasted = sum(p.end - p.start + step for p in total)
             unit = f" {s.unit}" if s.unit and s.unit != "%" else s.unit
-            where = f" on {s.entity}" if s.entity else ""
+            where = f" on {name(s)}" if name(s) else ""
             detail = (f"{s.label}{where} reached {num(peak.peak)}{unit} at {clock(peak.peak_t)} "
                       f"(limit {num(limit)}{unit}). {'Below' if below else 'Past'} the {num(warn if warn is not None else crit)}{unit} "
                       f"mark for {duration(lasted)} in {len(total)} period{'s' if len(total) != 1 else ''}.")
             if len(hits) > 1:
-                others = [h[0].entity for h in shown[1:5] if h[0].entity]
+                others = [name(h[0]) for h in shown[1:5] if name(h[0])]
                 rest = len(hits) - 1 - len(others)
                 if others:
                     detail += f" Also: {', '.join(others)}{f' and {rest} more' if rest > 0 else ''}."
             if note:
                 detail += " " + note
-            self.finding(CRITICAL if critical else WARNING, title, detail, advice, host, s.entity, metric, total)
+            self.finding(CRITICAL if critical else WARNING, title, detail, advice, host, name(s), metric, total)
 
     def increased(self, metric: str, title: str, severity: str, advice: str = "", minimum: float = 1,
                   what: str = "", series: Iterable[Series] | None = None) -> None:

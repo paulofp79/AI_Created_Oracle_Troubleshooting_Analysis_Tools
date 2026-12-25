@@ -18,6 +18,9 @@ export function findingView(ctx, f, { tool = true, after } = {}) {
       h("button", { type: "button", class: "small ghost", "aria-pressed": String(f.mark === "ignore"), onclick: () => mark("ignore") }, f.mark === "ignore" ? "Restore" : "Ignore")));
 }
 
+// a log can hold problems from long before or after the capture: they are listed apart, and not counted
+const apart = (f, ov) => f.t_from !== null && ov.start !== null && !overlaps(f, [ov.start, ov.end]);
+
 const RANK = { critical: 0, warning: 1, info: 2 };
 export const bySeverity = (a, b) => (a.mark === "cause" ? -1 : 0) - (b.mark === "cause" ? -1 : 0) || (a.mark === "ignore") - (b.mark === "ignore") || RANK[a.severity] - RANK[b.severity] || (a.t_from ?? 9e15) - (b.t_from ?? 9e15);
 
@@ -27,10 +30,10 @@ function timeline(ctx, notes) {
   const box = h("div", { class: "lanes" }), lanes = [];
   const lane = (label, items) => { const track = h("div", { class: "track" }, items); lanes.push(track); return h("div", { class: "lane" }, label, track); };
   for (const k of ov.kinds) {
-    const list = ov.findings.filter((f) => f.kind === k.kind && f.mark !== "ignore" && f.spans.length);
+    const list = ov.findings.filter((f) => f.kind === k.kind && f.mark !== "ignore" && f.spans.length && !apart(f, ov));
     if (!list.length) continue;
     list.sort((x, y) => RANK[y.severity] - RANK[x.severity]);
-    box.append(lane(h("a", { href: ctx.href(k.kind) }, ctx.tool(k.kind).title), list.flatMap((f) => f.spans.map(([s, e]) =>
+    box.append(lane(h("a", { href: ctx.href(k.kind) }, ctx.tool(k.kind).title), list.flatMap((f) => f.spans.filter(([s, e]) => e >= a && s <= b).map(([s, e]) =>
       h("i", { class: f.severity, style: { left: pct(s), width: `calc(${pct(e)} - ${pct(s)})` }, title: `${f.title}\n${span(s, e)}` })))));
   }
   const dated = notes.filter((n) => n.t_from);
@@ -70,7 +73,7 @@ export function show(root, ctx) {
   fill(root, top, lanes, h("div", { class: "two" }, h("div", null, changed, list), side), charts);
 
   function drawTop() {
-    const { ov, info } = ctx, act = ov.findings.filter((f) => f.mark !== "ignore"), n = (s) => act.filter((f) => f.severity === s).length;
+    const { ov, info } = ctx, act = ov.findings.filter((f) => f.mark !== "ignore" && !apart(f, ov)), n = (s) => act.filter((f) => f.severity === s).length;
     const failed = ov.kinds.filter((k) => k.latest?.status === "failed"), cause = ov.findings.filter((f) => f.mark === "cause");
     const hosts = [...new Set(ov.kinds.flatMap((k) => k.run?.summary?.hosts || []))];
     if (!ov.kinds.length) {
@@ -78,6 +81,7 @@ export function show(root, ctx) {
       return false;
     }
     fill(top, ov.unknown ? h("div", { class: "notice" }, `${num(ov.unknown)} file${ov.unknown > 1 ? "s were" : " was"} not recognised. `, h("a", { href: ctx.href("files") }, "Choose the tool for them on the Files tab"), ".") : null,
+      ov.apart.map((x) => h("div", { class: "notice" }, h("a", { href: ctx.href(x.kind) }, ctx.tool(x.kind).title), ` covers ${span(x.start, x.end)}, which is outside the capture. If the clocks differ, set 'Clock shift' under Options of that tool.`)),
       failed.length ? h("div", { class: "notice" }, "These analyses failed: ", failed.flatMap((k, i) => [i ? "; " : "", h("a", { href: ctx.href(k.kind) }, ctx.tool(k.kind).title), ` (${k.latest.message})`])) : null,
       info.conclusion || cause.length ? card("Conclusion", null, [info.conclusion ? h("div", { style: { whiteSpace: "pre-wrap" } }, info.conclusion) : null, cause.length ? h("div", { class: "muted" }, "Marked as cause: ", cause.map((f) => f.title).join("; ")) : null]) : null,
       kpis([{ label: "Critical findings", value: num(n("critical")), tone: n("critical") ? "critical" : "ok" }, { label: "Warnings", value: num(n("warning")), tone: n("warning") ? "warning" : "ok" },
@@ -97,12 +101,13 @@ export function show(root, ctx) {
   function drawFindings() {
     const { ov } = ctx;
     if (!ov.findings.length) { fill(list, ov.kinds.length ? card("Findings", null, empty(ov.active.length ? "The analyses are still running." : "The tools found nothing past their limits.")) : null); return; }
-    const inWin = ov.findings.filter((f) => overlaps(f, ctx.win)), main = inWin.filter((f) => f.severity !== "info" && f.mark !== "ignore");
-    const chosen = (filter === "main" ? main : inWin).sort(bySeverity), max = all ? chosen.length : 12;
-    fill(list, card("Findings", ctx.win ? `in the time window; ${num(ov.findings.length - inWin.length)} more outside it` : null,
+    const near = ov.findings.filter((f) => !apart(f, ov)), far = ov.findings.filter((f) => apart(f, ov) && f.severity !== "info");
+    const inWin = near.filter((f) => overlaps(f, ctx.win)), main = inWin.filter((f) => f.severity !== "info" && f.mark !== "ignore");
+    const chosen = (filter === "main" ? main : filter === "far" ? far : inWin).sort(bySeverity), max = all ? chosen.length : 12;
+    fill(list, card("Findings", ctx.win ? `in the time window; ${num(near.length - inWin.length)} more outside it` : null,
       [chosen.length ? chosen.slice(0, max).map((f) => findingView(ctx, f, { after: () => { drawTop(); drawLanes(); drawFindings(); } })) : empty("Nothing in this selection."),
         chosen.length > max ? h("button", { type: "button", onclick: () => { all = true; drawFindings(); } }, `Show all ${num(chosen.length)}`) : null],
-      chips([["main", `Problems ${num(main.length)}`], ["all", `Everything ${num(inWin.length)}`]], filter, (v) => { filter = v; drawFindings(); })));
+      chips([["main", `Problems ${num(main.length)}`], ["all", `Everything ${num(inWin.length)}`], ...(far.length ? [["far", `Not in the capture ${num(far.length)}`]] : [])], filter, (v) => { filter = v; drawFindings(); })));
   }
 
   async function drawNotes() {

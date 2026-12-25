@@ -61,7 +61,7 @@ export function lineChart(el, lines, opts = {}) {
       animation: false,
       grid: { left: 8, right: 14, top: 14, bottom: 4, containLabel: true },
       xAxis: { type: "time", min: from, max: to, axisLabel: { ...axisText(), formatter: timeLabel(from, to), hideOverlap: true }, axisLine: { lineStyle: { color: css("--axis") } }, axisTick: { show: false }, splitLine: { show: false } },
-      yAxis: { type: "value", scale: opts.zero === false, min: opts.zero === false ? undefined : (v) => Math.min(0, v.min), max: unit === "%" && top <= 100 && top > 60 ? 100 : undefined,
+      yAxis: { type: "value", scale: opts.zero === false, min: opts.zero === false ? undefined : (v) => Math.min(0, v.min), ...(unit === "%" && top <= 100 && top > 60 ? { max: 100, interval: 20 } : {}),
         axisLabel: { ...axisText(), formatter: compact(unit) }, splitLine: { lineStyle: { color: css("--grid") } }, axisLine: { show: false }, splitNumber: 4 },
       tooltip: { ...tipBox(), trigger: "axis", axisPointer: { type: "line", lineStyle: { color: css("--axis") } },
         formatter: (params) => {

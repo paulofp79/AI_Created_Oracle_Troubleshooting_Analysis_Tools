@@ -34,10 +34,11 @@ def _data(request: Request, run_id: int) -> tuple[dict[str, Any], RunData]:
         raise HTTPException(status_code=404, detail="this run has no stored result") from exc
 
 
-def busiest_window(findings: list[dict[str, Any]]) -> list[int] | None:
+def busiest_window(findings: list[dict[str, Any]], start: int | None = None, end: int | None = None) -> list[int] | None:
     """The time where most serious findings overlap: a good first place to look."""
     spans = [(a, b, 3 if f["severity"] == "critical" else 1, f["id"]) for f in findings
-             if f["severity"] != "info" and f["mark"] != "ignore" for a, b in f["spans"]]
+             if f["severity"] != "info" and f["mark"] != "ignore" for a, b in f["spans"]
+             if start is None or (b >= start and a <= end)]
     if not spans:
         return None
     edges = sorted({x for a, b, _, _ in spans for x in (a, b)})
@@ -74,14 +75,17 @@ def overview(case_id: int, request: Request):
         headline += [{"run": current[k]["id"], "kind": k, **{x: s[x] for x in ("id", "metric", "label", "unit", "entity", "host", "max", "avg", "max_t")}}
                      for s in meta["series"] if s["headline"]]
     findings = db(request).findings(case_id)
-    starts = [r["summary"]["start"] for r in current.values() if r["summary"] and r["summary"]["start"] is not None]
-    ends = [r["summary"]["end"] for r in current.values() if r["summary"] and r["summary"]["end"] is not None]
+    # a log can reach back months. When there are samples of the problem, they set the time range of the case
+    spans = {k: (r["summary"]["start"], r["summary"]["end"]) for k, r in current.items() if r["summary"] and r["summary"].get("start") is not None}
+    main = {k: v for k, v in spans.items() if not TOOLS[k].history} or spans
+    start, end = (min(a for a, _ in main.values()), max(b for _, b in main.values())) if main else (None, None)
+    apart = [{"kind": k, "start": a, "end": b} for k, (a, b) in spans.items() if k not in main and (b < start or a > end)]
     return {"kinds": [{"kind": k, "files": counts.get(k, {}).get("files", 0), "run": current.get(k), "latest": latest.get(k),
                        "critical": sum(1 for f in findings if f["kind"] == k and f["severity"] == "critical" and f["mark"] != "ignore"),
                        "warning": sum(1 for f in findings if f["kind"] == k and f["severity"] == "warning" and f["mark"] != "ignore")}
                       for k in kinds],
             "unknown": counts.get("unknown", {}).get("files", 0), "findings": findings, "headline": headline,
-            "start": min(starts) if starts else None, "end": max(ends) if ends else None, "busiest": busiest_window(findings),
+            "start": start, "end": end, "apart": apart, "busiest": busiest_window(findings, start, end),
             "active": [{k: r[k] for k in ("id", "kind", "status", "done", "files")} for r in db(request).active_runs(case_id)]}
 
 

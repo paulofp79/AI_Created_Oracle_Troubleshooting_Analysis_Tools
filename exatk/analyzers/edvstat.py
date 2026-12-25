@@ -90,6 +90,6 @@ def analyze(files: list[SourceFile], ctx: Context) -> Result:
         res.kpi(f"Highest read rate {s.host}".strip(), f"{num(float(s.v[k]))} MB/s", clock(int(s.t[k])))
     if res.of("iops"):
         res.card("chart", "Volumes", "", metrics=["read", "write", "iops"])
-        res.card("chart", "Where reads were served", "", metrics=["tier", "hit"], stack=True, height="h260")
+        res.card("chart", "Where reads were served", "", metrics=["tier", "hit"], pick="host", stack=True, height="h260")
     res.card("chart", "Host CPU", "As edvstat saw it.", metrics=["cpu"], pick="host", stack=True, height="h260")
     return res

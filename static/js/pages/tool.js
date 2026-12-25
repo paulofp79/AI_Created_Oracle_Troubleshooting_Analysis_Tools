@@ -53,19 +53,22 @@ function optionsForm(ctx, kind, run) {
 const CARDS = { chart: chartCard, heat: heatCard, table: tableCard, bars: barsCard, text: textCard };
 export const registerCard = (type, fn) => { CARDS[type] = fn; };
 
-/* chart: {metrics, pick?: "entity", stack?, refs?: [{v, label, metric?, host?}], top?, zero?}
-   Default: one metric (chosen from the list), one line per entity. pick "entity": one entity, one line per metric. */
+/* chart: {metrics, pick?: "entity" | "host", stack?, refs?: [{v, label, metric?, host?}], top?, zero?}
+   Default: one metric (chosen from the list), one line per entity. pick "entity": one entity, one line per metric.
+   pick "host": one metric of one host, one line per entity. Hosts have their own clocks, so only lines of one host can be stacked. */
 function chartCard(c, env) {
   const { ctx, run, res } = env, el = h("div", { class: `chart ${c.height || "h320"}` }), legend = h("div", { class: "legend" }), tools = h("span", { class: "row", style: { gap: "6px" } });
   const metrics = c.metrics.filter((m) => res.series.some((s) => s.metric === m));
   if (!metrics.length) return null;
-  const byEntity = c.pick === "entity", of = (m) => res.series.filter((s) => s.metric === m && (!env.host || s.host === env.host));
+  const byEntity = c.pick === "entity", byHost = c.pick === "host", used = [...new Set(res.series.filter((s) => metrics.includes(s.metric)).map((s) => s.host))];
+  let one = used[0];
+  const of = (m) => res.series.filter((s) => s.metric === m && (byHost ? s.host === (env.host || one) : !env.host || s.host === env.host));
   const labelOf = (m) => res.series.find((s) => s.metric === m).label, slots = new Map();
   // a line keeps its colour while it is shown, whatever else is added or removed
   const slot = (id, used) => { if (!slots.has(id)) { let i = 0; while (used.has(i) && i < MAX_LINES) i += 1; slots.set(id, i); } used.add(slots.get(id)); return slots.get(id); };
   let metric = metrics[0], entity = null, shown = [], hidden = new Set(), lz = null, seq = 0;
 
-  const key = (s) => `${s.host}|${s.entity}`;
+  const key = (s) => `${s.host}|${s.entity}`, many = env.many && !byHost;
   function pickShown() {
     hidden = new Set(); slots.clear();
     if (byEntity) {
@@ -79,22 +82,23 @@ function chartCard(c, env) {
     const entities = byEntity ? [...new Map(metrics.flatMap(of).map((s) => [key(s), s])).values()] : [];
     fill(tools,
       !byEntity && metrics.length > 1 ? select(metrics.map((m) => [m, labelOf(m)]), metric, (m) => { metric = m; pickShown(); drawTools(); lz.reload(); }, { "aria-label": "Metric" }) : null,
-      entities.length > 1 ? select(entities.map((s) => [key(s), whereOf(s, env.many)]), entity, (v) => { entity = v; pickShown(); lz.reload(); }, { "aria-label": "Shown for" }) : null,
-      pool.length > shown.length && shown.length < MAX_LINES ? select([["", "Add a line…"], ...pool.filter((s) => !shown.includes(s)).sort((a, b) => whereOf(a, env.many).localeCompare(whereOf(b, env.many), undefined, { numeric: true })).map((s) => [s.id, `${whereOf(s, env.many)} (max ${withUnit(s.max, s.unit)})`])], "", (v) => { if (v) { shown.push(res.series[Number(v)]); drawTools(); lz.reload(); } }, { "aria-label": "Add a line" }) : null,
+      byHost && used.length > 1 && !env.host ? select(used, one, (v) => { one = v; pickShown(); drawTools(); lz.reload(); }, { "aria-label": "Host" }) : null,
+      entities.length > 1 ? select(entities.map((s) => [key(s), whereOf(s, many)]), entity, (v) => { entity = v; pickShown(); lz.reload(); }, { "aria-label": "Shown for" }) : null,
+      pool.length > shown.length && shown.length < MAX_LINES ? select([["", "Add a line…"], ...pool.filter((s) => !shown.includes(s)).sort((a, b) => whereOf(a, many).localeCompare(whereOf(b, many), undefined, { numeric: true })).map((s) => [s.id, `${whereOf(s, many)} (max ${withUnit(s.max, s.unit)})`])], "", (v) => { if (v) { shown.push(res.series[Number(v)]); drawTools(); lz.reload(); } }, { "aria-label": "Add a line" }) : null,
       h("button", { type: "button", class: "small", title: "Every sample of the lines shown", onclick: () => { location.href = `/api/runs/${run.id}/series/csv${query({ ids: shown.map((s) => s.id).join(), ...ctx.params() })}`; } }, "CSV"));
   }
   async function load() {
     const mine = (seq += 1), vis = shown.filter((s) => !hidden.has(s.id)), used = new Set(shown.filter((s) => slots.has(s.id)).map((s) => slots.get(s.id)));
     for (const s of shown) slot(s.id, used);
     const pool = byEntity ? 0 : of(metric).length;
-    fill(legend, shown.length > 1 || pool > 1 ? shown.map((s) => h("button", { type: "button", class: hidden.has(s.id) ? "off" : "", "aria-pressed": String(!hidden.has(s.id)), title: `${byEntity ? s.label : whereOf(s, env.many)}: average ${withUnit(s.avg, s.unit)}, highest ${withUnit(s.max, s.unit)}. Click to hide or show.`,
-      onclick: () => { if (hidden.has(s.id)) hidden.delete(s.id); else if (vis.length > 1) hidden.add(s.id); load(); } }, h("i", { class: "sw", style: { background: color(slots.get(s.id)) } }), h("span", null, byEntity ? s.label : whereOf(s, env.many)))) : null,
+    fill(legend, shown.length > 1 || pool > 1 ? shown.map((s) => h("button", { type: "button", class: hidden.has(s.id) ? "off" : "", "aria-pressed": String(!hidden.has(s.id)), title: `${byEntity ? s.label : whereOf(s, many)}: average ${withUnit(s.avg, s.unit)}, highest ${withUnit(s.max, s.unit)}. Click to hide or show.`,
+      onclick: () => { if (hidden.has(s.id)) hidden.delete(s.id); else if (vis.length > 1) hidden.add(s.id); load(); } }, h("i", { class: "sw", style: { background: color(slots.get(s.id)) } }), h("span", null, byEntity ? s.label : whereOf(s, many)))) : null,
       pool > shown.length ? h("span", { class: "muted small" }, `${shown.length} highest of ${num(pool)}`) : null);
     if (!vis.length) { el._chart?.clear(); return; }
     try {
       const r = await get(`/api/runs/${run.id}/series`, { ids: vis.map((s) => s.id).join(), points: 1500, stack: c.stack ? 1 : "", ...ctx.params() });
       if (mine !== seq) return;
-      const lines = r.series.map((s, i) => ({ ...s, name: byEntity ? vis[i].label : whereOf(vis[i], env.many), unit: vis[i].unit, slot: slots.get(vis[i].id) })).filter((l) => l.t.length);
+      const lines = r.series.map((s, i) => ({ ...s, name: byEntity ? vis[i].label : whereOf(vis[i], many), unit: vis[i].unit, slot: slots.get(vis[i].id) })).filter((l) => l.t.length);
       if (!lines.length) { el._chart?.clear(); return; }
       const names = new Set(vis.map((s) => s.metric)), at = new Set(vis.map((s) => s.host));
       lineChart(el, lines, { stack: c.stack, zero: c.zero, range: ctx.win || [res.start, res.end],

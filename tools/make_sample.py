@@ -10,13 +10,17 @@ The story, minutes after the start:
   55 to 75   the local disk sdb gets slow (40 ms), NFS retransmits
   60 to 70   packets are lost: TCP retransmissions, RoCE out_of_sequence, slow RDS probes, reassembly failures
   70         RDS counters restart from zero (a driver reload), a RoCE port is down for one sample, a VIP moves away
+The logs and cell files tell the same story: a connection storm fills PROCESSES, redo logs switch too often, and an
+instance loses contact with the other one. The alert log also holds an ORA-600 from some days before.
 """
 from __future__ import annotations
 
 import argparse
+import json
 import lzma
 import random
 import tarfile
+import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
@@ -30,6 +34,7 @@ NODES = ["192.0.2.11", "192.0.2.12"]
 class Sample:
     def __init__(self, folder: Path, start: datetime, minutes: int, seed: int = 7) -> None:
         self.start, self.minutes, self.rnd = start, minutes, random.Random(seed)
+        self.host = HOST
         self.root = folder / f"ExaWatcher_{HOST}_{start:%Y-%m-%d_%H_%M_%S}_{minutes // 60}h{minutes % 60:02d}m00s"
 
     # ---- the story ---------------------------------------------------------------------------
@@ -53,7 +58,7 @@ class Sample:
                 "#" * 60, f"# Starting Time:\t{t0:%m/%d/%Y %H:%M:%S}", f"# Sample Interval(s):\t{every}", "# Version:\t\t26.1.0.0.0.000000", f"# Archive Count:\t{n}",
                 f"# Collection Module:\t{name}ExaWatcher", f"# Collection Command:\t{command or name.lower()}", *([f"# Misc Info: {misc}"] if misc else []), "#" * 60, ""])
             text += body(t0, [t0 + timedelta(seconds=every * i) for i in range(n)])
-            (folder / f"{t0:%Y_%m_%d_%H_%M_%S}_{name}ExaWatcher_{HOST}.dat.xz").write_bytes(lzma.compress(text.encode(), preset=1))
+            (folder / f"{t0:%Y_%m_%d_%H_%M_%S}_{name}ExaWatcher_{self.host}.dat.xz").write_bytes(lzma.compress(text.encode(), preset=1))
 
     def each(self, name: str, every: int, block, command: str = "") -> None:
         """A collector that writes one `zzz` marker per sample."""
@@ -336,6 +341,136 @@ class Sample:
         return self.root
 
 
+    # ---- logs and cell files -----------------------------------------------------------------
+    def alert(self) -> str:
+        out: list[tuple[datetime, str]] = []
+        put = lambda m, text: out.append((self.at(m), text))  # noqa: E731
+        day = 1440
+        put(-5 * day, "Starting ORACLE instance (normal) (OS id: 4711)\nNode name:\t" + HOST + "\nRelease:\t5.15.0")
+        put(-5 * day + 1, "Completed: ALTER DATABASE OPEN")
+        put(-3 * day - 77, "Errors in file /u01/app/oracle/diag/rdbms/demo/DEMO1/trace/DEMO1_ora_1234.trc  (incident=12345):\nORA-00600: internal error code, arguments: [demo_sample_1], [2], [3], [], [], [], [], [], [], [], [], []\nUse ADRCI or Support Workbench to package the incident.")
+        seq = 1000
+        m = -5.0 * day
+        while m < self.minutes:
+            m += 1.0 if 50 <= m < 80 else self.rnd.uniform(8, 14)
+            seq += 1
+            if 50 <= m < 80 and seq % 3 == 0:
+                put(m - 0.05, f"Thread 1 cannot allocate new log, sequence {seq}\nCheckpoint not complete\n  Current log# 2 seq# {seq - 1} mem# 0: +REDOC1/DEMO/ONLINELOG/group_2.262.1")
+            put(m, f"Thread 1 advanced to log sequence {seq} (LGWR switch)\n  Current log# {seq % 4 + 1} seq# {seq} mem# 0: +REDOC1/DEMO/ONLINELOG/group_{seq % 4 + 1}.26{seq % 4}.1")
+        put(12, "ALTER SYSTEM SET parallel_max_servers=128 SCOPE=BOTH SID='*';")
+        put(52, "ORA-01555 caused by SQL statement below (SQL ID: 9babjv8yq8ru3, Query Duration=5402 sec, SCN: 0x0000000012345678):")
+        put(58, "ORA-00060: Deadlock detected. See Note 60.1 at My Oracle Support for Troubleshooting ORA-60 Errors. More info in file /u01/app/oracle/diag/rdbms/demo/DEMO1/trace/DEMO1_ora_77.trc.")
+        for i in range(12):
+            put(61 + i * 0.7, "ORA-00020: maximum number of processes (2000) exceeded\n ORA-20 errors will not be written to the alert log for\n the next minute. Please look at trace files to see all\n the ORA-20 errors.")
+        put(66, "IPC Send timeout detected. Sender: ospid 4242 [oracle@demodb01 (LMS0)]\nReceiver: inst 2 binc 1 ospid 5151")
+        put(67, "Reconfiguration started (old inc 4, new inc 6)\nList of instances (total 1) :\n 1")
+        out.sort(key=lambda x: x[0])
+        return "".join(f"{t:%Y-%m-%dT%H:%M:%S}.{self.rnd.randrange(10**6):06d}-03:00\n{text}\n" for t, text in out)
+
+    def listener(self) -> str:
+        out = [f"{self.at(-600):%d-%b-%Y %H:%M:%S} * service_register * DEMO1 * 0".upper().replace("SERVICE_REGISTER", "service_register")]
+        apps = [("app01.example.com", "192.0.2.101", "JDBC Thin Client", "appuser", "DEMO_APP.example.com"), ("app02.example.com", "192.0.2.102", "JDBC Thin Client", "appuser", "DEMO_APP.example.com"),
+                ("batch01.example.com", "192.0.2.110", "sqlplus", "batch", "DEMO_BATCH.example.com"), ("mon01.example.com", "192.0.2.120", "perl", "monitor", "DEMO1")]
+        for m in range(-600, self.minutes):
+            t = self.at(m)
+            storm = self.during(t, 60, 70)
+            for i in range(900 if storm else self.rnd.randrange(2, 9)):
+                host, ip, prog, user, svc = apps[0] if storm and i % 10 else apps[self.rnd.randrange(4)]
+                bad = storm and i % 4 == 0
+                key = "SID" if svc == "DEMO1" else "SERVICE_NAME"
+                stamp = f"{t + timedelta(seconds=i % 60):%d-%b-%Y %H:%M:%S}".upper()
+                out.append(f"{stamp} * (CONNECT_DATA=({key}={svc})(CID=(PROGRAM={prog})(HOST={host})(USER={user}))) * (ADDRESS=(PROTOCOL=tcp)(HOST={ip})(PORT={40000 + i})) * establish * {svc} * {12519 if bad else 0}")
+                if bad:
+                    out.append("TNS-12519: TNS:no appropriate service handler found")
+        return "\n".join(out) + "\n"
+
+    def ecstat(self, cell: int):
+        total = {(d, g, n): [0.0, 0.0] for d in ("FD", "HD") for g, names in (("stats", ("reads", "writes")), ("readsIOReasons", ("SMART SCAN", "BUFFER CACHE READS", "SCRUB")), ("writesIOReasons", ("REDO LOG WRITE", "BUFFER CACHE WRITES"))) for n in names}
+
+        def block(t: datetime) -> str:
+            hot = 4 if self.during(t, 50, 80) else 1
+            for (d, g, n), v in total.items():
+                size = 1048576 if n in ("SMART SCAN", "SCRUB") else 16384
+                rate = {"SMART SCAN": 300 * hot, "BUFFER CACHE READS": 9000, "SCRUB": 0, "REDO LOG WRITE": 1500, "BUFFER CACHE WRITES": 2500}.get(n, 0) * (0.05 if d == "HD" else 1)
+                if n == "SCRUB" and d == "HD":
+                    rate = 60 if self.during(t, 20, 40) else 0
+                if g != "stats":
+                    rate = self.near(rate) * (1.5 if cell == 2 else 1)
+                    v[0] += rate * 30
+                    v[1] += rate * 30 * size
+                    s = total[d, "stats", "reads" if g[0] == "r" else "writes"]
+                    s[0], s[1] = s[0] + rate * 30, s[1] + rate * 30 * size
+            pick = lambda d, g: {n: {"iops": round(v[0]), "bytes": round(v[1])} for (a, b, n), v in total.items() if a == d and b == g}  # noqa: E731
+            return json.dumps({"celldisk stats": [{"timestampFormatted": f"{t:%Y-%m-%d %H:%M:%S}", "intendedDeviceType": d, "stats": pick(d, "stats"),
+                                                   "IOReasons": {"readsIOReasons": pick(d, "readsIOReasons"), "writesIOReasons": pick(d, "writesIOReasons")}} for d in ("FD", "HD")]}, indent=1)
+        return block
+
+    def metrics(self) -> str:
+        rows = []
+        for i in range(self.minutes):
+            t = self.at(i)
+            hot = self.during(t, 50, 80)
+            for c in (1, 2, 3):
+                cell = f"democel{c:02d}"
+                for name, obj, v, unit in (
+                        ("FC_IO_RQ_R_MISS_SEC", "FLASHCACHE", 900 if hot else 40, "IO/sec"), ("FC_IO_BY_W_POPULATE_SEC", "FLASHCACHE", 60, "MB/sec"),
+                        ("SIO_IO_RD_HD_SEC", "SMARTIO", 80 if hot else 2, "MB/sec"), ("SIO_IO_RD_FC_SEC", "SMARTIO", 1200 if hot else 1, "MB/sec"), ("SIO_IO_SI_SV_SEC", "SMARTIO", 10 if hot else 0, "MB/sec"),
+                        *((("CD_IO_BY_R_LG_SEC", f"CD_{d:02d}_{cell}", (170 if hot and d == 3 and c == 2 else 25), "MB/sec") for d in range(4))),
+                        *((("CD_IO_TM_R_LG_RQ", f"FD_{d:02d}_{cell}", (1400 if hot and d == 1 and c == 3 else 210), "us/request") for d in range(2)))):
+                    rows.append(f"{cell}: {name}\t {obj}\t {self.near(v):,.3f} {unit}\t {t:%Y-%m-%dT%H:%M:%S}-03:00")
+        return "\n".join(rows) + "\n"
+
+    def cpumanager(self, node: int) -> dict:
+        rows = []
+        for i in range(self.minutes):
+            t = self.at(i)
+            usr = 88 if node == 1 and self.during(t, 50, 80) else 20 + 5 * node
+            usr = self.near(usr, 0.05)
+            sys_, wio = self.near(5), self.near(1)
+            rows.append([int((t - datetime(1970, 1, 1)).total_seconds() * 1000), round(usr, 2), 0.0, round(sys_, 2), round(max(100 - usr - sys_ - wio, 0), 2), round(wio, 2), 0.0, 0.2, 0.0])
+        return {"statNames": ["timestamp", "%usr", "%nice", "%sys", "%idle", "%wio", "%irq", "%softirq", "%steal"], "values": rows}
+
+    def flashcache(self, run: int) -> str:
+        out = ["run_ts,cell_name,dbid,db_name,object_id,tablespace_id,cached_bytes,cached_keep_bytes,cached_write_bytes,columnar_cache_bytes,columnar_keep_bytes,hit_count,miss_count"]
+        rnd = random.Random(3)
+        for c in (1, 2, 3):
+            for obj in range(40):
+                size = rnd.randrange(1, 900) * 1048576 * (2 if c == 1 else 1)
+                hits, cold = rnd.randrange(10_000, 900_000), obj % 13 == 0
+                miss = hits * 4 if cold else hits // 20
+                out.append(f"{self.at(60 * run):%Y-%m-%d %H:%M:%S},democel{c:02d},1234567890,{'DEMO' if obj % 3 else ''},{70000 + obj},{obj % 5},{size},{size if obj == 7 else 0},{size // 10},0,0,{hits * (run + 1)},{miss * (run + 1)}")
+        return "\n".join(out) + "\n"
+
+    def spool(self) -> str:
+        rows = ["SQL> select to_char(sample_time,'DD-MON-YYYY HH24:MI:SS') sample_time, inst_id, wait_class, aas from my_ash;", "", "SAMPLE_TIME,INST_ID,WAIT_CLASS,AAS"]
+        for i in range(0, self.minutes, 5):
+            t = self.at(i)
+            for inst in (1, 2):
+                for cls, v in (("User I/O", 3), ("Cluster", 9 if self.during(t, 60, 70) else 1), ("CPU", 14 if self.during(t, 50, 80) else 4)):
+                    rows.append(f"{f'{t:%d-%b-%Y %H:%M:%S}'.upper()},{inst},{cls},{self.near(v):.2f}")
+        return "\n".join([*rows, "", f"{len(rows) - 3} rows selected."]) + "\n"
+
+    def logs(self) -> Path:
+        out = self.root.parent / "logs"
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "alert_DEMO1.log").write_text(self.alert())
+        (out / "listener.log").write_text(self.listener())
+        (out / "metrichistory.lst").write_text(self.metrics())
+        (out / "ash_by_class.csv").write_text(self.spool())
+        for run in (0, 1):
+            (out / f"flashcache_{run + 1}.csv").write_text(self.flashcache(run))
+        with zipfile.ZipFile(out / "CPUManager.zip", "w", zipfile.ZIP_DEFLATED) as z:
+            for node in (1, 2):
+                z.writestr(f"demoatp{node}/CPUManager_{self.start:%Y%m%d}.json", json.dumps(self.cpumanager(node)).replace(" 0.", " ."))
+        root, host = self.root, HOST
+        for c in (1, 2, 3):
+            self.root = out / f"ExaWatcher_democel{c:02d}"
+            self.host = f"democel{c:02d}"
+            self.each("ECStatJSON", 30, self.ecstat(c), "cellsrvstat")
+        self.root, self.host = root, host
+        return out
+
+
 def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("folder", nargs="?", default="samples/demo", type=Path)
@@ -343,10 +478,12 @@ def main() -> None:
     p.add_argument("--minutes", default=120, type=int)
     a = p.parse_args()
     a.folder.mkdir(parents=True, exist_ok=True)
-    root = Sample(a.folder, a.start, a.minutes).exawatcher()
-    bundle = root.with_suffix(".tar.gz")
+    sample = Sample(a.folder, a.start, a.minutes)
+    root, logs = sample.exawatcher(), sample.logs()
+    bundle = a.folder / f"{root.name}.tar.gz"
     with tarfile.open(bundle, "w:gz", compresslevel=1) as tar:
         tar.add(root, root.name)
+        tar.add(logs, logs.name)
     print(f"{sum(1 for _ in root.rglob('*.xz'))} files in {root}\nOne file to upload: {bundle} ({bundle.stat().st_size / 1e6:.1f} MB)")
 
 

@@ -1,0 +1,1004 @@
+{
+"ORA-600": [
+"critical",
+"Internal error",
+"A check inside the database failed. The first argument names the place.",
+"Look the first argument up in the ORA-600/ORA-7445 tool of My Oracle Support (note 153788.1) and package the incident with adrci for the service request."
+],
+"ORA-7445": [
+"critical",
+"A process crashed",
+"The operating system stopped a process because of an illegal memory access. The function name is the place.",
+"Look the function up in My Oracle Support (note 153788.1) and package the incident with adrci."
+],
+"ORA-700": [
+"warning",
+"Internal warning",
+"A check inside the database failed, but the process went on.",
+"Usually harmless on its own. Look the first argument up in note 153788.1 when it repeats."
+],
+"ORA-4031": [
+"critical",
+"Shared memory exhausted",
+"A session asked for shared memory and there was no piece large enough.",
+"Read the trace file: it lists the largest users. Look for hard parsing without bind variables, and check SHARED_POOL_SIZE and SGA_TARGET."
+],
+"ORA-4030": [
+"critical",
+"The host refused memory to a process",
+"The operating system gave no more private memory.",
+"Check free memory on the host, the limits of the oracle user and vm.max_map_count."
+],
+"ORA-4036": [
+"warning",
+"PGA limit reached",
+"The sessions together went past PGA_AGGREGATE_LIMIT, so the largest ones were stopped.",
+"Find the sessions with the largest PGA (V$PROCESS, AWR). Raise the limit only if the host has free memory."
+],
+"ORA-1555": [
+"warning",
+"Snapshot too old",
+"A query needed undo that was already overwritten.",
+"Look at the duration in the message. Tune the query, or raise UNDO_RETENTION and the size of the undo tablespace."
+],
+"ORA-30036": [
+"warning",
+"Undo tablespace full",
+"A transaction found no space in the undo tablespace.",
+"Look for a very large transaction, and check the size of the undo tablespace."
+],
+"ORA-60": [
+"warning",
+"Deadlock",
+"Two sessions waited for each other, and one statement was rolled back.",
+"The trace file shows both statements. The order of changes in the application, or a foreign key without an index, is the usual cause."
+],
+"ORA-1652": [
+"warning",
+"Temporary space exhausted",
+"A sort, hash join or new segment found no space.",
+"Find the statement (V$SORT_USAGE, ASH TEMP_SPACE_ALLOCATED) before adding space."
+],
+"ORA-1653": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1654": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1688": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1691": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1683": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1692": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1650": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1658": [
+"critical",
+"Tablespace full",
+"A table, index or LOB could not grow, so the statement failed.",
+"Add space to the tablespace named in the message, or check AUTOEXTEND and the free space of the disk group."
+],
+"ORA-1536": [
+"warning",
+"Space quota used up",
+"The user reached the quota on a tablespace.",
+"Raise the quota of the user named in the message."
+],
+"ORA-257": [
+"critical",
+"Archiver stuck",
+"The archiver cannot write, so changes wait and new sessions are refused.",
+"Free space in the archive destination or the recovery area. Delete archived logs with RMAN, not with operating system commands."
+],
+"ORA-16038": [
+"critical",
+"A redo log cannot be archived",
+"The database stops changing data when every redo log waits for the archiver.",
+"Look at the messages next to it: a full recovery area or an unreachable destination is the usual cause."
+],
+"ORA-16014": [
+"critical",
+"A redo log cannot be archived",
+"The database stops changing data when every redo log waits for the archiver.",
+"Look at the messages next to it: a full recovery area or an unreachable destination is the usual cause."
+],
+"ORA-19809": [
+"critical",
+"Recovery area full",
+"DB_RECOVERY_FILE_DEST_SIZE is used up.",
+"Back up and delete archived logs with RMAN, or raise the size if the disk group has space."
+],
+"ORA-19804": [
+"critical",
+"Recovery area full",
+"DB_RECOVERY_FILE_DEST_SIZE is used up.",
+"Back up and delete archived logs with RMAN, or raise the size if the disk group has space."
+],
+"ORA-19815": [
+"warning",
+"Recovery area almost full",
+"The recovery area is above 85% of its size.",
+"Back up and delete archived logs with RMAN, or raise DB_RECOVERY_FILE_DEST_SIZE."
+],
+"ORA-19502": [
+"critical",
+"A file could not be written",
+"Oracle could not create or write a file. Archived logs and backups are the usual ones.",
+"Check free space and permissions of the destination in the message."
+],
+"ORA-19504": [
+"critical",
+"A file could not be written",
+"Oracle could not create or write a file. Archived logs and backups are the usual ones.",
+"Check free space and permissions of the destination in the message."
+],
+"ORA-27044": [
+"critical",
+"A file could not be written",
+"Oracle could not create or write a file. Archived logs and backups are the usual ones.",
+"Check free space and permissions of the destination in the message."
+],
+"ORA-1578": [
+"critical",
+"Corrupt block",
+"A block failed its check when it was read.",
+"Find the object from file and block number, check V$DATABASE_BLOCK_CORRUPTION, and use RMAN block recovery."
+],
+"ORA-1110": [
+"info",
+"File name",
+"Names the data file of the error before it.",
+"Read the error above it."
+],
+"ORA-1157": [
+"critical",
+"Data file not accessible",
+"The database writer cannot open or lock a data file.",
+"Check that the disk group is mounted and the file exists."
+],
+"ORA-1186": [
+"critical",
+"Data file not accessible",
+"The database writer cannot open or lock a data file.",
+"Check that the disk group is mounted and the file exists."
+],
+"ORA-1115": [
+"critical",
+"Read or write error in a data file",
+"The storage returned an error.",
+"Check the errors next to it, the disk group and the alert history of the cells."
+],
+"ORA-1114": [
+"critical",
+"Read or write error in a data file",
+"The storage returned an error.",
+"Check the errors next to it, the disk group and the alert history of the cells."
+],
+"ORA-376": [
+"critical",
+"Data file offline",
+"The file cannot be read at this time.",
+"Check V$DATAFILE and V$RECOVER_FILE, then recover the file and bring it online."
+],
+"ORA-27072": [
+"critical",
+"Input/output error",
+"The operating system or the storage returned an I/O error.",
+"Compare with ASM, the cell alert history and the system log at the same minute."
+],
+"ORA-27061": [
+"critical",
+"Input/output error",
+"The operating system or the storage returned an I/O error.",
+"Compare with ASM, the cell alert history and the system log at the same minute."
+],
+"ORA-27063": [
+"critical",
+"Input/output error",
+"The operating system or the storage returned an I/O error.",
+"Compare with ASM, the cell alert history and the system log at the same minute."
+],
+"ORA-27070": [
+"critical",
+"Input/output error",
+"The operating system or the storage returned an I/O error.",
+"Compare with ASM, the cell alert history and the system log at the same minute."
+],
+"ORA-27091": [
+"critical",
+"Input/output error",
+"The operating system or the storage returned an I/O error.",
+"Compare with ASM, the cell alert history and the system log at the same minute."
+],
+"ORA-27603": [
+"critical",
+"I/O error from a storage cell",
+"A cell returned an error for a request.",
+"Check the alert history of the cell named in the message, and the RDMA network."
+],
+"ORA-27626": [
+"warning",
+"Exadata error",
+"A cell returned an error code.",
+"Look at the errors next to it and at the alert history of the cells."
+],
+"ORA-56841": [
+"critical",
+"Master Diskmon cannot reach a cell",
+"The connection to a storage cell failed.",
+"Check the RDMA network between this host and the cells, and cellinit.ora."
+],
+"ORA-15130": [
+"critical",
+"Disk group dismounted",
+"ASM dismounted a disk group, so every file in it is gone for this instance.",
+"Read the ASM alert log for the same minute: lost disks or a lost partner disk are the usual cause."
+],
+"ORA-15078": [
+"critical",
+"Disk group dismounted",
+"ASM dismounted a disk group, so every file in it is gone for this instance.",
+"Read the ASM alert log for the same minute: lost disks or a lost partner disk are the usual cause."
+],
+"ORA-15096": [
+"critical",
+"Disk group dismounted",
+"ASM dismounted a disk group, so every file in it is gone for this instance.",
+"Read the ASM alert log for the same minute: lost disks or a lost partner disk are the usual cause."
+],
+"ORA-15064": [
+"critical",
+"Connection to ASM lost",
+"The database lost its ASM instance.",
+"Read the ASM alert log. The database usually goes down with it unless Flex ASM moves it to another instance."
+],
+"ORA-15040": [
+"critical",
+"Disks missing in a disk group",
+"ASM does not see all disks.",
+"Check that all cells and their grid disks are online."
+],
+"ORA-15042": [
+"critical",
+"Disks missing in a disk group",
+"ASM does not see all disks.",
+"Check that all cells and their grid disks are online."
+],
+"ORA-15041": [
+"critical",
+"Disk group full",
+"ASM found no space for a new extent, on all disks or on one of them.",
+"Check free space per disk (V$ASM_DISK) and whether a rebalance is needed."
+],
+"ORA-15080": [
+"critical",
+"ASM could not read or write a disk",
+"An I/O request to a disk failed.",
+"Check the disk in the message, the cell behind it and the RDMA network."
+],
+"ORA-15081": [
+"critical",
+"ASM could not read or write a disk",
+"An I/O request to a disk failed.",
+"Check the disk in the message, the cell behind it and the RDMA network."
+],
+"ORA-15025": [
+"critical",
+"ASM could not read or write a disk",
+"An I/O request to a disk failed.",
+"Check the disk in the message, the cell behind it and the RDMA network."
+],
+"ORA-15186": [
+"critical",
+"ASM could not read or write a disk",
+"An I/O request to a disk failed.",
+"Check the disk in the message, the cell behind it and the RDMA network."
+],
+"ORA-15335": [
+"critical",
+"ASM metadata problem",
+"ASM found damaged metadata, or its redundancy does not allow the operation.",
+"Do not force anything. Open a service request."
+],
+"ORA-15066": [
+"critical",
+"ASM metadata problem",
+"ASM found damaged metadata, or its redundancy does not allow the operation.",
+"Do not force anything. Open a service request."
+],
+"ORA-15032": [
+"info",
+"ASM command failed",
+"Goes with the error after it.",
+"Read the error next to it."
+],
+"ORA-29740": [
+"critical",
+"Instance evicted",
+"Another instance removed this one from the cluster.",
+"The reason number in the LMON trace says why. Compare CPU, memory and the interconnect in the minutes before."
+],
+"ORA-29702": [
+"critical",
+"Cluster service failed",
+"The instance lost its connection to Cluster Synchronization Services.",
+"Read the clusterware alert log for the same minute."
+],
+"ORA-29770": [
+"critical",
+"RAC process hung",
+"A global enqueue process did not answer in time, and the instance can be ended for it.",
+"Check CPU starvation, swapping and I/O waits of LMS, LMD, LMON and LCK in the minutes before."
+],
+"ORA-29771": [
+"warning",
+"A session blocks a RAC process",
+"A process blocked LMS or another RAC process for a long time.",
+"The message names the blocking process. Look at what it was doing in ASH."
+],
+"ORA-32701": [
+"warning",
+"Hang detected",
+"The hang manager found sessions that wait in a chain.",
+"The trace file of DIA0 shows the chain. The session at its end is the one to look at."
+],
+"ORA-1092": [
+"critical",
+"Instance ended",
+"The session was cut because the instance went down.",
+"Look for the first error before it."
+],
+"ORA-603": [
+"warning",
+"A session ended with a fatal error",
+"The session cannot go on.",
+"Look at the errors before it and at the trace file."
+],
+"ORA-604": [
+"info",
+"Error in internal SQL",
+"Goes with the error after it.",
+"Read the next error."
+],
+"ORA-6512": [
+"info",
+"Position in PL/SQL",
+"Says in which line the error before it was raised.",
+"Read the error before it."
+],
+"ORA-12012": [
+"warning",
+"A scheduler job failed",
+"A job ended with an error.",
+"The errors after it say why. DBA_SCHEDULER_JOB_RUN_DETAILS keeps the history."
+],
+"ORA-20": [
+"critical",
+"Process limit reached",
+"PROCESSES is used up, so new sessions are refused.",
+"Look for a connection storm or connections that are never closed (Listener page) before raising PROCESSES."
+],
+"ORA-18": [
+"critical",
+"Session limit reached",
+"SESSIONS is used up, so new sessions are refused.",
+"Look for a connection storm or connections that are never closed before raising the limit."
+],
+"ORA-40": [
+"warning",
+"Call stopped by the Resource Manager",
+"A call went past the limit of its consumer group.",
+"Check the plan directives if this was not intended."
+],
+"ORA-12751": [
+"warning",
+"Background work ran past its time limit",
+"A background task such as MMON was stopped because it took too long.",
+"Normal on an overloaded host. AWR snapshots can be missing or incomplete."
+],
+"ORA-445": [
+"critical",
+"A background process did not start",
+"A process did not come up within 120 seconds.",
+"The host was starved: check memory, swapping and CPU at that minute."
+],
+"ORA-494": [
+"critical",
+"Control file lock held too long",
+"A process kept the control file enqueue for minutes. The instance can be ended for it.",
+"Slow I/O or a starved host is the usual cause. Compare Iostat, CPU and memory for the same minutes."
+],
+"ORA-239": [
+"critical",
+"Control file lock held too long",
+"A process kept the control file enqueue for minutes. The instance can be ended for it.",
+"Slow I/O or a starved host is the usual cause. Compare Iostat, CPU and memory for the same minutes."
+],
+"ORA-240": [
+"critical",
+"Control file lock held too long",
+"A process kept the control file enqueue for minutes. The instance can be ended for it.",
+"Slow I/O or a starved host is the usual cause. Compare Iostat, CPU and memory for the same minutes."
+],
+"ORA-2049": [
+"warning",
+"Distributed lock timeout",
+"A distributed transaction waited too long for a lock.",
+"Find the blocking session; look at in-doubt transactions (DBA_2PC_PENDING)."
+],
+"ORA-1591": [
+"warning",
+"Lock held by an in-doubt transaction",
+"A distributed transaction did not finish and holds locks.",
+"See DBA_2PC_PENDING, then commit or roll it back by force."
+],
+"ORA-3113": [
+"warning",
+"Connection lost",
+"The other end of a connection went away.",
+"One is noise. Many at the same time point at a network break or a crashed instance."
+],
+"ORA-3114": [
+"warning",
+"Connection lost",
+"The other end of a connection went away.",
+"One is noise. Many at the same time point at a network break or a crashed instance."
+],
+"ORA-3135": [
+"warning",
+"Connection lost",
+"The other end of a connection went away.",
+"One is noise. Many at the same time point at a network break or a crashed instance."
+],
+"ORA-3136": [
+"warning",
+"Login took too long",
+"A client connected but did not log in within SQLNET.INBOUND_CONNECT_TIMEOUT.",
+"Many at once mean a slow host or a blocked login. Single ones are port scans or lost clients."
+],
+"ORA-609": [
+"info",
+"Client gave up while connecting",
+"The client closed the connection before the session was ready.",
+"Goes together with ORA-3136 and TNS errors."
+],
+"ORA-28": [
+"info",
+"Session killed",
+"An administrator or the Resource Manager killed a session.",
+""
+],
+"ORA-1013": [
+"info",
+"Cancelled by the user",
+"The client cancelled the call or hit its timeout.",
+""
+],
+"ORA-1017": [
+"info",
+"Wrong user or password",
+"A login failed.",
+""
+],
+"ORA-235": [
+"info",
+"Control file read again",
+"The control file changed while it was read. The read is repeated.",
+"Harmless."
+],
+"ORA-1000": [
+"warning",
+"Too many open cursors",
+"A session reached OPEN_CURSORS.",
+"The application does not close its cursors."
+],
+"ORA-16191": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-16198": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-16086": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-16766": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-16401": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-16055": [
+"warning",
+"Data Guard transport or apply problem",
+"Redo did not reach the standby, or it is not applied.",
+"Check the Data Guard broker, V$ARCHIVE_DEST_STATUS and the alert log of the standby."
+],
+"ORA-27300": [
+"warning",
+"Operating system call failed",
+"The three lines name the call, the operating system error and the place.",
+"'No buffer space available' points at the MTU of the loopback or at min_free_kbytes; 'fork failed' at memory or process limits."
+],
+"ORA-27301": [
+"warning",
+"Operating system call failed",
+"The three lines name the call, the operating system error and the place.",
+"'No buffer space available' points at the MTU of the loopback or at min_free_kbytes; 'fork failed' at memory or process limits."
+],
+"ORA-27302": [
+"warning",
+"Operating system call failed",
+"The three lines name the call, the operating system error and the place.",
+"'No buffer space available' points at the MTU of the loopback or at min_free_kbytes; 'fork failed' at memory or process limits."
+],
+"ORA-27303": [
+"warning",
+"Operating system call failed",
+"The three lines name the call, the operating system error and the place.",
+"'No buffer space available' points at the MTU of the loopback or at min_free_kbytes; 'fork failed' at memory or process limits."
+],
+"ORA-27504": [
+"warning",
+"Interconnect (IPC) error",
+"A message between instances could not be sent.",
+"Look at the RDS, RoCE and Netstat pages for the same minute."
+],
+"ORA-27508": [
+"warning",
+"Interconnect (IPC) error",
+"A message between instances could not be sent.",
+"Look at the RDS, RoCE and Netstat pages for the same minute."
+],
+"ORA-27506": [
+"warning",
+"Interconnect (IPC) error",
+"A message between instances could not be sent.",
+"Look at the RDS, RoCE and Netstat pages for the same minute."
+],
+"ORA-0": [
+"info",
+"No error",
+"'ORA-0: normal, successful completion'.",
+""
+],
+"TNS-12514": [
+"warning",
+"Service unknown to the listener",
+"A client asked for a service that is not registered here.",
+"Check the service name of the client, whether the service is running, and LOCAL_LISTENER. Expected for some minutes after a restart."
+],
+"ORA-12514": [
+"warning",
+"Service unknown to the listener",
+"A client asked for a service that is not registered here.",
+"Check the service name of the client, whether the service is running, and LOCAL_LISTENER. Expected for some minutes after a restart."
+],
+"TNS-12505": [
+"warning",
+"SID unknown to the listener",
+"A client asked for a SID that is not registered here.",
+"Clients should use the service name."
+],
+"ORA-12505": [
+"warning",
+"SID unknown to the listener",
+"A client asked for a SID that is not registered here.",
+"Clients should use the service name."
+],
+"TNS-12516": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"TNS-12519": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"TNS-12520": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"ORA-12516": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"ORA-12519": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"ORA-12520": [
+"critical",
+"The instance takes no more connections",
+"The listener found no handler with room: usually PROCESSES or SESSIONS is reached.",
+"Look for a connection storm on this page and for ORA-20 in the alert log."
+],
+"TNS-12518": [
+"critical",
+"The listener could not hand the client over",
+"The dedicated server process could not be started or reached.",
+"Check memory and process limits on the host at that minute."
+],
+"ORA-12518": [
+"critical",
+"The listener could not hand the client over",
+"The dedicated server process could not be started or reached.",
+"Check memory and process limits on the host at that minute."
+],
+"TNS-12500": [
+"critical",
+"No server process could be started",
+"The listener failed to start a dedicated server.",
+"Check memory and process limits on the host."
+],
+"ORA-12500": [
+"critical",
+"No server process could be started",
+"The listener failed to start a dedicated server.",
+"Check memory and process limits on the host."
+],
+"TNS-12528": [
+"warning",
+"The instance is blocked for new connections",
+"The instance is starting, restricted, or not open.",
+"Normal during a restart."
+],
+"TNS-12527": [
+"warning",
+"The instance is blocked for new connections",
+"The instance is starting, restricted, or not open.",
+"Normal during a restart."
+],
+"TNS-12526": [
+"warning",
+"The instance is blocked for new connections",
+"The instance is starting, restricted, or not open.",
+"Normal during a restart."
+],
+"ORA-12528": [
+"warning",
+"The instance is blocked for new connections",
+"The instance is starting, restricted, or not open.",
+"Normal during a restart."
+],
+"TNS-12525": [
+"warning",
+"No request from the client in time",
+"A client connected and sent nothing within INBOUND_CONNECT_TIMEOUT.",
+"Port scanners and load balancer probes do this. Many at once mean a slow network or host."
+],
+"ORA-12525": [
+"warning",
+"No request from the client in time",
+"A client connected and sent nothing within INBOUND_CONNECT_TIMEOUT.",
+"Port scanners and load balancer probes do this. Many at once mean a slow network or host."
+],
+"TNS-12502": [
+"info",
+"Connection without a request",
+"A client connected and closed without asking for a service.",
+"Usually a load balancer or monitoring probe."
+],
+"ORA-12502": [
+"info",
+"Connection without a request",
+"A client connected and closed without asking for a service.",
+"Usually a load balancer or monitoring probe."
+],
+"TNS-12535": [
+"warning",
+"Connection timed out",
+"No answer came in time.",
+"Check firewalls and the network between the client and this host."
+],
+"TNS-12170": [
+"warning",
+"Connection timed out",
+"No answer came in time.",
+"Check firewalls and the network between the client and this host."
+],
+"TNS-505": [
+"warning",
+"Connection timed out",
+"No answer came in time.",
+"Check firewalls and the network between the client and this host."
+],
+"ORA-12535": [
+"warning",
+"Connection timed out",
+"No answer came in time.",
+"Check firewalls and the network between the client and this host."
+],
+"ORA-12170": [
+"warning",
+"Connection timed out",
+"No answer came in time.",
+"Check firewalls and the network between the client and this host."
+],
+"TNS-12537": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"TNS-12547": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"TNS-507": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"TNS-517": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"ORA-12537": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"ORA-12547": [
+"warning",
+"Connection closed by the other end",
+"The partner went away while connecting.",
+"Many at once mean the server processes cannot start: check process and memory limits."
+],
+"TNS-12541": [
+"warning",
+"Nothing listens there",
+"The target of the connection has no listener.",
+"For the listener itself this is the callback to a registered instance or node that is down."
+],
+"TNS-511": [
+"warning",
+"Nothing listens there",
+"The target of the connection has no listener.",
+"For the listener itself this is the callback to a registered instance or node that is down."
+],
+"ORA-12541": [
+"warning",
+"Nothing listens there",
+"The target of the connection has no listener.",
+"For the listener itself this is the callback to a registered instance or node that is down."
+],
+"TNS-12560": [
+"warning",
+"Protocol or address error",
+"The network layer refused the address.",
+"The lines after it carry the operating system error."
+],
+"TNS-12545": [
+"warning",
+"Protocol or address error",
+"The network layer refused the address.",
+"The lines after it carry the operating system error."
+],
+"ORA-12560": [
+"warning",
+"Protocol or address error",
+"The network layer refused the address.",
+"The lines after it carry the operating system error."
+],
+"TNS-12521": [
+"warning",
+"Instance unknown to the listener",
+"The INSTANCE_NAME in the request is not registered here.",
+"Check the connect string and whether the instance is up."
+],
+"TNS-1189": [
+"info",
+"Listener command refused",
+"Someone tried to control the listener without permission.",
+"Find out who it was; monitoring tools do this too."
+],
+"TNS-1190": [
+"info",
+"Listener command refused",
+"Someone tried to control the listener without permission.",
+"Find out who it was; monitoring tools do this too."
+],
+"TNS-1169": [
+"info",
+"Listener command refused",
+"Someone tried to control the listener without permission.",
+"Find out who it was; monitoring tools do this too."
+],
+"CRS-1608": [
+"critical",
+"A node left the cluster",
+"A node was evicted, or it stopped its cluster software to protect the data.",
+"Read the messages before it: lost heartbeats (network) or voting disks (storage)."
+],
+"CRS-1609": [
+"critical",
+"A node left the cluster",
+"A node was evicted, or it stopped its cluster software to protect the data.",
+"Read the messages before it: lost heartbeats (network) or voting disks (storage)."
+],
+"CRS-1632": [
+"critical",
+"A node left the cluster",
+"A node was evicted, or it stopped its cluster software to protect the data.",
+"Read the messages before it: lost heartbeats (network) or voting disks (storage)."
+],
+"CRS-1652": [
+"critical",
+"A node left the cluster",
+"A node was evicted, or it stopped its cluster software to protect the data.",
+"Read the messages before it: lost heartbeats (network) or voting disks (storage)."
+],
+"CRS-1656": [
+"critical",
+"A node left the cluster",
+"A node was evicted, or it stopped its cluster software to protect the data.",
+"Read the messages before it: lost heartbeats (network) or voting disks (storage)."
+],
+"CRS-1610": [
+"critical",
+"Network heartbeat missing",
+"Another node does not answer. At 100% it is removed.",
+"Check the RoCE or InfiniBand ports, CPU starvation and swapping on both nodes."
+],
+"CRS-1611": [
+"critical",
+"Network heartbeat missing",
+"Another node does not answer. At 100% it is removed.",
+"Check the RoCE or InfiniBand ports, CPU starvation and swapping on both nodes."
+],
+"CRS-1612": [
+"critical",
+"Network heartbeat missing",
+"Another node does not answer. At 100% it is removed.",
+"Check the RoCE or InfiniBand ports, CPU starvation and swapping on both nodes."
+],
+"CRS-1604": [
+"warning",
+"Voting disk problem",
+"A voting file could not be read or written in time.",
+"Check the cells and the grid disks that hold the voting files."
+],
+"CRS-1605": [
+"info",
+"Voting file online",
+"A voting file is available again.",
+""
+],
+"CRS-1606": [
+"critical",
+"Too few voting files",
+"Fewer voting files are available than the cluster needs, so the node stops.",
+"Check the cells and the grid disks that hold the voting files."
+],
+"CRS-1614": [
+"warning",
+"Voting disk problem",
+"A voting file could not be read or written in time.",
+"Check the cells and the grid disks that hold the voting files."
+],
+"CRS-1615": [
+"warning",
+"Voting disk problem",
+"A voting file could not be read or written in time.",
+"Check the cells and the grid disks that hold the voting files."
+],
+"CRS-1649": [
+"warning",
+"Voting disk problem",
+"A voting file could not be read or written in time.",
+"Check the cells and the grid disks that hold the voting files."
+],
+"CRS-1601": [
+"info",
+"Cluster members changed",
+"The list of active nodes changed.",
+""
+],
+"CRS-1625": [
+"info",
+"Cluster members changed",
+"The list of active nodes changed.",
+""
+],
+"CRS-1707": [
+"info",
+"Cluster members changed",
+"The list of active nodes changed.",
+""
+],
+"CRS-2765": [
+"warning",
+"A cluster resource went down",
+"A resource failed on this server.",
+"The agent log says why; the alert log of the database or listener shows its side."
+],
+"CRS-5818": [
+"warning",
+"A cluster action failed or timed out",
+"An agent command did not finish.",
+"On a starved host every check becomes slow: compare CPU and memory."
+],
+"CRS-2757": [
+"warning",
+"A cluster action failed or timed out",
+"An agent command did not finish.",
+"On a starved host every check becomes slow: compare CPU and memory."
+],
+"CRS-5014": [
+"warning",
+"A cluster action failed or timed out",
+"An agent command did not finish.",
+"On a starved host every check becomes slow: compare CPU and memory."
+],
+"CRS-5017": [
+"warning",
+"A cluster action failed or timed out",
+"An agent command did not finish.",
+"On a starved host every check becomes slow: compare CPU and memory."
+],
+"CRS-1613": [
+"critical",
+"Voting disk does not answer",
+"No I/O to a voting file has completed for 90% of the allowed time.",
+"Check the cells and the grid disks that hold the voting files."
+]
+}

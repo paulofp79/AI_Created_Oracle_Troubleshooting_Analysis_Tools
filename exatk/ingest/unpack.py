@@ -138,6 +138,8 @@ def ingest(db: Any, case_id: int, folder: Path, path: Path, name: str, user: str
 def _register(db: Any, case_id: int, stored: Path, name: str, archive: str | None, user: str, size: int, sha: str,
               report: dict[str, Any]) -> None:
     kind, host, meta = detect(name, stored)
+    if archive:
+        meta["archive"] = archive
     fid = db.add_file(case_id, name, kind, size, sha, stored.name, user, host, archive, meta)
     if fid is None:
         stored.unlink(missing_ok=True)

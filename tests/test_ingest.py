@@ -29,7 +29,7 @@ def test_every_collector_of_a_bundle_is_recognised(demo):
     for p in demo.rglob("*.xz"):
         kind, host, _ = detect(p.name, p)
         seen.setdefault(kind, set()).add(host)
-    assert set(seen) == set(MODULES.values())
+    assert set(seen) == set(MODULES.values()) - {"ecstat"}          # written on cells
     assert all(hosts == {"demodb01"} for hosts in seen.values())
     assert set(MODULES.values()) <= set(TOOLS)
 
@@ -115,7 +115,7 @@ def test_a_whole_bundle_from_upload_to_findings(login, demo):
     assert r["added"] == 40 and not r["errors"]
     ov = analysed(api, case)
     kinds = {k["kind"]: k for k in ov["kinds"]}
-    assert set(MODULES.values()) == set(kinds)
+    assert set(MODULES.values()) - {"ecstat"} == set(kinds)
     assert all(k["latest"]["status"] == "ok" for k in kinds.values()), {k: v["latest"]["message"] for k, v in kinds.items() if v["latest"]["status"] != "ok"}
     titles = {f["title"] for f in ov["findings"]}
     assert {"Host CPU is saturated", "Memory is running out", "TCP segments are sent again", "IP addresses moved", "An RDMA port was not up"} <= titles

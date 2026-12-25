@@ -94,6 +94,15 @@ def demo(tmp_path_factory):
     return Sample(tmp_path_factory.mktemp("demo"), datetime(2026, 12, 1, 9, 0), 120).exawatcher()
 
 
+@pytest.fixture(scope="session")
+def demo_logs(tmp_path_factory):
+    """The logs and cell files of the same synthetic incident."""
+    from datetime import datetime
+
+    from tools.make_sample import Sample
+    return Sample(tmp_path_factory.mktemp("logs"), datetime(2026, 12, 1, 9, 0), 120).logs()
+
+
 @pytest.fixture
 def analyse(tmp_path):
     """analyse('vmstat', {'a.dat': text}, cpus={'h': 8}, option=1) -> Result"""
@@ -105,6 +114,7 @@ def analyse(tmp_path):
         sources = []
         for name, content in files.items():
             path = tmp_path / name
+            path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(content if isinstance(content, bytes) else content.encode())
             sources.append(SourceFile(path, name, detect(name, path)[1]))
         return tool(kind).run(sources, Context(params=params, cpus=cpus or {}, kinds=set(kinds) or {kind}))
