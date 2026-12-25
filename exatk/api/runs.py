@@ -63,7 +63,7 @@ def overview(case_id: int, request: Request):
     latest: dict[str, dict[str, Any]] = {}
     for r in runs:                              # newest first
         latest.setdefault(r["kind"], r)
-    kinds = [k for k in TOOLS if k in counts or k in current]
+    kinds = [k for k in TOOLS if k in counts or k in current or (TOOLS[k].repository and k in latest)]
     headline = []
     for k in kinds:
         if k not in current:

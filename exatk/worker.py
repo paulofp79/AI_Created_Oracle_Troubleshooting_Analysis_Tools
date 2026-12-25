@@ -22,7 +22,11 @@ def main(spec_path: str) -> int:
     from .store import write_result
     spec = json.loads(Path(spec_path).read_text(encoding="utf-8"))
     files = [SourceFile(Path(f["path"]), f["name"], f.get("host", ""), f.get("meta") or {}) for f in spec["files"]]
-    ctx = Context(params=spec.get("params") or {}, cpus=spec.get("cpus") or {}, kinds=set(spec.get("kinds") or ()),
+    login = None
+    if spec.get("login"):                       # through the pipe, so that the password is never on disk
+        from .awr.oracle import Login
+        login = Login(**json.loads(sys.stdin.readline()))
+    ctx = Context(login=login, params=spec.get("params") or {}, cpus=spec.get("cpus") or {}, kinds=set(spec.get("kinds") or ()),
                   report=lambda done, name: say(done=done, file=name))
     try:
         os.nice(5)
@@ -34,8 +38,9 @@ def main(spec_path: str) -> int:
                               "warnings": len(meta["warnings"]), "kpis": meta["kpis"][:8]})
         return 0
     except Exception as exc:                    # the message goes to the person, the trace to the log
-        traceback.print_exc()
-        say(ok=False, error=f"{type(exc).__name__}: {exc}"[:500])
+        trace = traceback.format_exc()
+        sys.stderr.write(trace.replace(login.password, "[hidden]") if login else trace)
+        say(ok=False, error=login.explain(exc) if login else f"{type(exc).__name__}: {exc}"[:500])
         return 1
 
 

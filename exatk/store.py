@@ -49,7 +49,7 @@ def write_result(folder: Path, res: Result) -> dict[str, Any]:
         ok = s.v[~np.isnan(s.v)]
         k = int(np.nanargmax(s.v))
         index.append({"id": i, "clock": c, "metric": s.metric, "label": s.label, "unit": s.unit, "entity": s.entity,
-                      "host": s.host, "headline": s.headline, "floor": s.floor, "n": len(s.t),
+                      "host": s.host, "headline": s.headline, "floor": s.floor, "aside": s.aside, "n": len(s.t),
                       "min": float(ok.min()), "avg": float(ok.mean()), "p95": float(np.percentile(ok, 95)),
                       "max": float(ok.max()), "max_t": int(s.t[k])})
     np.savez_compressed(folder / "series.npz", **arrays)
@@ -236,6 +236,8 @@ class RunData:
         The spread is the robust one (median absolute deviation), so an earlier spike does not hide a change."""
         out = []
         for s in self.meta["series"]:
+            if s.get("aside"):
+                continue
             t, v = self.series(s["id"])
             ok = ~np.isnan(v)
             inside = ok & (t >= start) & (t <= end)

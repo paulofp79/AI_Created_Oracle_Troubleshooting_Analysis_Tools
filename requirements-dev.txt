@@ -1,3 +1,6 @@
 -r requirements.txt
 pytest>=8
 httpx>=0.27
+# tests/fake_oracle.py: Oracle SQL on a synthetic AWR repository, without an Oracle database
+duckdb>=1.1
+sqlglot>=26

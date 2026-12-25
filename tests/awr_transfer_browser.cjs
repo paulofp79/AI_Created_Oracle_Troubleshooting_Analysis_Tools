@@ -28,7 +28,7 @@ data = build_dataset(**f)
 data['warnings'].append('Synthetic validation fixture. No customer database was queried.')
 data['snapshotContext'] = 0
 out = Path(sys.argv[1])
-(out/'report.html').write_text(render_report(data, []))
+(out/'report.html').write_text(render_report(data, '', 'dark'))
 (out/'dataset.json').write_text(json.dumps(data))
 f = fixture(frame_count=4)
 f['sga'] = []; f['sysstat'] = []
@@ -38,7 +38,7 @@ for row in f['transfers']:
         for key in TIMES: row[key] = 1000000
 f['transfers'] = [r for r in f['transfers'] if not(r['snap_id']==101 and r['instance_number']==2 and r['instance']==1)]
 f['snapshots'] = [r for r in f['snapshots'] if r['snap_id']!=103]
-(out/'gaps.html').write_text(render_report(build_dataset(**f), []))
+(out/'gaps.html').write_text(render_report(build_dataset(**f), ''))
 `, output], {cwd:root, encoding:'utf8'});
 assert.equal(fixture.status, 0, fixture.stderr);
 const expected = JSON.parse(fs.readFileSync(path.join(output, 'dataset.json')));

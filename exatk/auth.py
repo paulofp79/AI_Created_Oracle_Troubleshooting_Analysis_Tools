@@ -16,6 +16,7 @@ import re
 import secrets
 import time
 from dataclasses import dataclass, field
+from typing import Any
 
 AUTH_COOKIE = "exatk_auth"
 CSRF_COOKIE = "exatk_csrf"
@@ -72,6 +73,8 @@ class AuthSession:
     csrf: str
     created: float
     last_seen: float
+    awr: Any = field(default=None, repr=False)       # login of the AWR database: in memory, gone at logout
+    awr_databases: list[dict[str, Any]] = field(default_factory=list, repr=False)
 
 
 @dataclass

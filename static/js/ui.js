@@ -127,13 +127,14 @@ export function cell(value, type, ctx = {}) {
   if (type === "bytes") return h("td", { class: "num", title: num(value) }, bytes(value));
   if (type === "pct") return h("td", { class: "num" }, `${num(value, 3)}%`);
   if (NUMERIC.has(type)) return h("td", { class: "num" }, num(value));
+  if (type === "sqlid" && ctx.onSql) return h("td", { class: "code" }, h("button", { type: "button", class: "linkbtn", title: "Look at this SQL alone", onclick: (e) => { e.stopPropagation(); ctx.onSql(String(value)); } }, String(value)));
   if (type === "sev") return h("td", null, sev(value));
   const text = String(value);
-  return h("td", { class: type === "code" ? "code" : type === "wrap" ? "wrap" : "", title: type === "wrap" || text.length < 40 ? null : text }, text);
+  return h("td", { class: type === "code" || type === "sqlid" ? "code" : type === "wrap" ? "wrap" : "", title: type === "wrap" || text.length < 40 ? null : text }, text);
 }
 
 // A table whose rows stay on the server: sorting, searching and paging ask for the page on show.
-export function serverTable(url, columns, { window: win = () => ({}), only = "", onTime, onRow, limit = 50 } = {}) {
+export function serverTable(url, columns, { window: win = () => ({}), only = "", onTime, onSql, onRow, limit = 50 } = {}) {
   let sort = "", desc = false, offset = 0, q = "", total = 0, ctl;
   const body = h("tbody"), head = h("tr"), info = h("span"), wrap = h("div", { class: "table-wrap" });
   const prev = h("button", { type: "button", class: "small", onclick: () => { offset = Math.max(0, offset - limit); load(); } }, "‹ Previous");
@@ -149,7 +150,7 @@ export function serverTable(url, columns, { window: win = () => ({}), only = "",
     try {
       const page = await get(url, { q, sort, desc, limit, offset, only: only instanceof Function ? only() : only, ...win() }, ctl.signal);
       total = page.total;
-      fill(body, page.rows.length ? page.rows.map((r) => h("tr", { class: onRow ? "click" : "", onclick: onRow ? () => onRow(r, columns) : null }, r.map((x, i) => cell(x, columns[i].type, { onTime }))))
+      fill(body, page.rows.length ? page.rows.map((r) => h("tr", { class: onRow ? "click" : "", onclick: onRow ? () => onRow(r, columns) : null }, r.map((x, i) => cell(x, columns[i].type, { onTime, onSql }))))
         : h("tr", null, h("td", { colspan: columns.length, class: "muted" }, q || win().start ? "No rows match the filter or the time window." : "No rows.")));
       info.textContent = total ? `${num(offset + 1)}–${num(Math.min(offset + limit, total))} of ${num(total)}` : "";
       prev.disabled = !offset; next.disabled = offset + limit >= total;

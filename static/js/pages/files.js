@@ -82,7 +82,7 @@ function browse(ctx, finish) {
 }
 
 export function show(root, ctx) {
-  const list = h("div"), kinds = [["unknown", "Not recognised"], ...ctx.catalog.filter((t) => t.accepts).map((t) => [t.kind, t.title])];
+  const list = h("div"), kinds = [["unknown", "Not recognised"], ...ctx.catalog.filter((t) => !t.repository).map((t) => [t.kind, t.title])];
   let filter = "", q = "";
   fill(root, uploader(ctx, load), list);
   async function load() {
@@ -115,8 +115,8 @@ export async function history(root, ctx) {
     const r = await get(`/api/cases/${ctx.id}/runs`), a = await get("/api/audit", { case_id: ctx.id, limit: 200 });
     const STATE = { ok: "Done", failed: "Failed", cancelled: "Stopped", interrupted: "Interrupted", queued: "Waiting", running: "Running" };
     fill(root, card("Analyses", num(r.runs.length), r.runs.length ? h("div", { class: "table-wrap" }, h("table", { class: "data" }, h("thead", null, h("tr", null, ["Tool", "Started", "By", "State", "Files", "Took", "Options", ""].map((x) => h("th", { class: "plain", scope: "col" }, x)))),
-      h("tbody", null, r.runs.map((x) => h("tr", null, h("td", null, ctx.tool(x.kind).title), h("td", { class: "nowrap" }, when(x.created_at)), h("td", null, x.created_by), h("td", { class: "wrap" }, STATE[x.status] || x.status, x.message ? h("span", { class: "muted" }, `: ${x.message}`) : null), h("td", { class: "num" }, x.files), h("td", { class: "num" }, x.summary?.seconds !== undefined ? `${num(x.summary.seconds)} s` : "–"),
-        h("td", { class: "wrap" }, Object.entries(x.params).map(([k, v]) => `${k} = ${v}`).join(", ") || "–"), h("td", null, x.current ? h("a", { href: ctx.href(x.kind) }, "On show") : x.stored ? h("a", { href: ctx.href(x.kind, { run: x.id }) }, "Open") : ""))))))
+      h("tbody", null, r.runs.map((x) => h("tr", null, h("td", null, ctx.tool(x.kind).title), h("td", { class: "nowrap" }, when(x.created_at)), h("td", null, x.created_by), h("td", { class: "wrap" }, STATE[x.status] || x.status, x.message ? h("span", { class: "muted" }, `: ${x.message}`) : null), h("td", { class: "num" }, ctx.tool(x.kind).repository ? "–" : x.files), h("td", { class: "num" }, x.summary?.seconds !== undefined ? `${num(x.summary.seconds)} s` : "–"),
+        h("td", { class: "wrap" }, Object.entries(x.params).map(([k, v]) => `${k} = ${String(v).slice(0, 120)}`).join(", ") || "–"), h("td", null, x.current ? h("a", { href: ctx.href(x.kind) }, "On show") : x.stored ? h("a", { href: ctx.href(x.kind, { run: x.id }) }, "Open") : ""))))))
       : empty("Nothing has been analysed yet.")),
     card("Activity", null, h("div", { class: "table-wrap" }, h("table", { class: "data" }, h("tbody", null, a.entries.map((e) => h("tr", null, h("td", { class: "nowrap muted" }, when(e.at)), h("td", null, e.actor), h("td", null, e.action.replace(/_/g, " ")), h("td", { class: "wrap muted" }, e.params ? Object.entries(e.params).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(", ") : typeof v === "object" ? JSON.stringify(v) : v}`).join("; ") : ""))))))));
   };

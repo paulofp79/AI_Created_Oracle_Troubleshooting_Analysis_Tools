@@ -9,10 +9,10 @@ import unittest
 import zipfile
 from datetime import datetime, timedelta
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'python'))
-from awr_transfer_data import (COUNTS, TIMES, STATS, DataUnavailable, Repository,
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from exatk.awr.transfer import (COUNTS, TIMES, STATS, DataUnavailable, Repository,
                                build_dataset, counter_bounds, dataset_csvs, query_ledger_sql)
-from awr_transfer_report import render_report, report_bundle
+from exatk.awr.report import render_report, report_bundle
 
 DBID = 12345
 SCOPE = {'con_dbid': DBID, 'con_id': 0}
@@ -155,12 +155,12 @@ class TransferTests(unittest.TestCase):
         data = build_dataset(**fixture())
         data['warnings'] = ['</script><script>alert(1)</script>']
         ledger = [{'label': 'Reproducible query', 'sql': 'SELECT snap_id FROM DBA_HIST_SNAPSHOT WHERE dbid = :dbid AND end_interval_time > :from_ts', 'binds': {'dbid': DBID, 'from_ts': START}}]
-        html = render_report(data, ledger)
+        html = render_report(data, query_ledger_sql(ledger))
         self.assertNotIn('</script><script>alert(1)</script>', html)
         self.assertNotIn('script src=', html)
         self.assertIn('6.1.0', html)
         self.assertIn('TO_TIMESTAMP', query_ledger_sql(ledger))
-        with zipfile.ZipFile(io.BytesIO(report_bundle(data, ledger))) as archive:
+        with zipfile.ZipFile(io.BytesIO(report_bundle(data, query_ledger_sql(ledger)))) as archive:
             self.assertEqual(set(archive.namelist()), {'awr-rac-transfer.html', 'queries.sql', 'metadata.json', 'transfers.csv', 'cache.csv'})
             self.assertIn('scope', json.loads(archive.read('metadata.json')))
         self.assertIn('mean', html.lower())

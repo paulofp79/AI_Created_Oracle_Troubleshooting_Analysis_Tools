@@ -124,6 +124,7 @@ class Context:
     cpus: dict[str, int] = field(default_factory=dict)      # host -> CPU count seen in any file of the case
     kinds: set[str] = field(default_factory=set)            # tools with files in the case
     report: Callable[[int, str], None] = lambda done, name: None
+    login: Any = field(default=None, repr=False)            # exatk.awr.oracle.Login, for tools that read an AWR database
 
     def progress(self, done: int, name: str = "") -> None:
         self.report(done, name)
@@ -147,6 +148,7 @@ class Series:
     host: str = ""
     headline: bool = False               # drawn on the case overview
     floor: float = 0.0                   # a change smaller than this is never worth reporting
+    aside: bool = False                  # repeats or compares another metric: left out of "What changed most"
 
     @property
     def name(self) -> str:
@@ -213,7 +215,7 @@ class Result:
 
     # ---- building ------------------------------------------------------------------------------
     def add(self, metric: str, label: str, unit: str, t: Any, v: Any, entity: str = "", host: str = "",
-            headline: bool = False, floor: float = 0.0) -> Series | None:
+            headline: bool = False, floor: float = 0.0, aside: bool = False) -> Series | None:
         """Add a metric over time, sorted, one value per time. All-missing series are dropped."""
         t = np.asarray(t, dtype="int64")
         v = np.asarray(v, dtype="float64")
@@ -225,7 +227,7 @@ class Result:
             t, v = t[order], v[order]
             keep = np.append(np.diff(t) > 0, True)          # the last value written for a time wins
             t, v = t[keep], v[keep]
-        s = Series(metric, label, unit, t, v, entity, host, headline, floor)
+        s = Series(metric, label, unit, t, v, entity, host, headline, floor, aside)
         self.series.append(s)
         return s
 

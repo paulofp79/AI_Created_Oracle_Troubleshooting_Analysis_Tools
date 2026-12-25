@@ -7,6 +7,7 @@ import * as overview from "./overview.js";
 import * as toolPage from "./tool.js";
 import "./rdsnet.js";
 import * as files from "./files.js";
+import * as awr from "./awr.js";
 
 export async function show(root, parts, q) {
   const id = Number(parts[1]);
@@ -37,6 +38,7 @@ export async function show(root, parts, q) {
     async refresh() { [info, ov] = await Promise.all([get(`/api/cases/${id}`), get(`/api/cases/${id}/overview`)]); drawBar(); drawTabs(); drawStrip(); },
     async rerender() { await ctx.refresh(); open(); },
     async analyze(kinds, params) { await post(`/api/cases/${id}/analyze`, { kinds, params }); await ctx.refresh(); watch(); },
+    async startAwr(kind, params) { await post(`/api/cases/${id}/awr`, { kind, params }); await ctx.refresh(); watch(); if (tab === kind && !parse().q.get("run")) open(); else go(ctx.href(kind).slice(1)); },
     note(prefill = {}) { noteForm(ctx, prefill); },
     watch: () => watch(),
   };
@@ -63,7 +65,7 @@ export async function show(root, parts, q) {
       const state = busy ? ["busy", "analysing"] : k.critical ? ["critical", `${k.critical} critical`] : k.warning ? ["warning", `${k.warning} warning`] : k.latest?.status === "failed" ? ["critical", "failed"] : null;
       items.push(link(k.kind, t.title, state ? h("i", { class: `dot ${state[0]}`, title: state[1] }) : null));
     }
-    items.push(h("span", { class: "sep" }), link("files", "Files"), link("history", "History"));
+    items.push(h("span", { class: "sep" }), link("files", "Files"), link("repo", "AWR repository"), link("history", "History"));
     const at = tabs.scrollLeft;
     fill(tabs, items);
     tabs.scrollLeft = at;
@@ -99,7 +101,7 @@ export async function show(root, parts, q) {
     drawTabs();
     const box = h("div");
     fill(main, box);
-    const view = tab === "overview" ? overview.show : tab === "files" ? files.show : tab === "history" ? files.history : toolPage.show;
+    const view = tab === "overview" ? overview.show : tab === "files" ? files.show : tab === "repo" ? awr.show : tab === "history" ? files.history : toolPage.show;
     try { page = (await view(box, ctx, tab, parse().q)) || null; } catch (e) { fill(box, errorBox(e)); }
   }
 
@@ -146,7 +148,7 @@ function noteForm(ctx, { body = "", id = null, page = parse().parts[2] || null }
 export function noteView(ctx, n, reload) {
   return h("div", { class: "note" }, h("div", { class: "row small" }, h("b", null, n.author), h("span", { class: "muted" }, when(n.created_at), n.edited_at ? " (edited)" : ""),
     n.t_from ? h("button", { type: "button", class: "linkbtn small", title: "Show this time window", onclick: () => ctx.setWin([n.t_from, n.t_to]) }, span(n.t_from, n.t_to)) : null,
-    n.page && n.page !== "overview" ? h("a", { class: "small", href: ctx.href(n.page) }, ctx.tool(n.page).title) : null,
+    n.page && n.page !== "overview" ? h("a", { class: "small", href: ctx.href(n.page) }, n.page === "repo" ? "AWR repository" : ctx.tool(n.page).title) : null,
     n.mine ? h("span", { class: "right row" }, h("button", { type: "button", class: "linkbtn small", onclick: () => ctx.note({ id: n.id, body: n.body }) }, "Edit"),
       h("button", { type: "button", class: "linkbtn small danger", onclick: () => confirm("Delete this note?", n.body.slice(0, 200), "Delete note", async () => { await del(`/api/cases/${ctx.id}/notes/${n.id}`); reload(); }) }, "Delete")) : null),
     h("div", { class: "text" }, n.body));

@@ -151,7 +151,7 @@ class FileChange(BaseModel):
 def change_file(case_id: int, file_id: int, body: FileChange, request: Request):
     """Correct what the detection decided."""
     _file(request, case_id, file_id)
-    if body.kind is not None and body.kind != "unknown" and body.kind not in TOOLS:
+    if body.kind is not None and body.kind != "unknown" and (body.kind not in TOOLS or TOOLS[body.kind].repository):
         raise HTTPException(status_code=422, detail="there is no such tool")
     if body.host is not None and not re.fullmatch(r"[\w.\-]{0,64}", body.host):
         raise HTTPException(status_code=422, detail="host: letters, digits, '.', '_' and '-'")

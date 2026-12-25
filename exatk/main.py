@@ -13,7 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from . import validators as v
-from .api import audit, auth as auth_api, cases, files, runs, users
+from .api import audit, auth as auth_api, awr, cases, files, runs, users
 from .auth import AUTH_COOKIE, CSRF_HEADER, AuthStore
 from .config import STATIC, Settings, load_settings
 from .db import Database
@@ -62,6 +62,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             if request.method in UNSAFE and not hmac.compare_digest(
                     request.headers.get(CSRF_HEADER, "").encode(), sess.csrf.encode()):
                 return JSONResponse({"error": "missing or invalid CSRF token; reload the page"}, status_code=403)
+            request.state.session = sess
             request.state.user = sess.user
             request.state.role = role
         response = await call_next(request)
@@ -94,7 +95,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     def health():
         return {"ok": True, "version": __version__}
 
-    for module in (auth_api, users, audit, cases, files, runs):
+    for module in (auth_api, users, audit, cases, files, runs, awr):
         app.include_router(module.router)
     app.include_router(files.browse)
 

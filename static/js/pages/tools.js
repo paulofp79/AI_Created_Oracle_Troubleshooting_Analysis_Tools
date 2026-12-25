@@ -6,7 +6,7 @@ import { go, title } from "../app.js";
 export async function catalogue(root) {
   title("Tools");
   const { tools, groups } = await get("/api/tools");
-  const start = async (t) => { const c = await post("/api/cases", { title: `${t.title}, ${new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` }); go(`/case/${c.id}/files`); };
+  const start = async (t) => { const c = await post("/api/cases", { title: `${t.title}, ${new Date().toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}` }); go(`/case/${c.id}/${t.repository ? "repo" : "files"}`); };
   fill(root, h("main", null, h("h1", null, "Tools"), h("p", { class: "muted" }, "Add files to a case and the right tools run by themselves. To look at one file only, start here: a new case opens, ready for the file."),
     groups.map((g) => { const list = tools.filter((t) => t.group === g); return list.length ? [h("h2", { style: { fontSize: "15px", margin: "16px 0 8px" } }, g), h("div", { class: "toolgrid" }, list.map((t) => h("section", { class: "card" }, h("h3", null, t.title), h("div", { class: "muted small grow" }, t.summary), h("div", { class: "small" }, t.accepts),
       h("div", { style: { marginTop: "6px" } }, t.link ? h("a", { href: t.link }, h("button", { type: "button", class: "small" }, "Open")) : h("button", { type: "button", class: "small", onclick: () => start(t) }, "New case with this tool")))))] : null; })));

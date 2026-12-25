@@ -1,6 +1,7 @@
 // The page of one tool. The analyzer says which cards to show (exatk/analyzers/base.py); this file draws them.
 import { get, query } from "../api.js";
-import { card, empty, errorBox, fail, field, fill, h, kpis, modal, num, select, serverTable, when, withUnit } from "../ui.js";
+import { card, empty, errorBox, fail, field, fill, h, kpis, modal, num, select, serverTable, toast, when, withUnit } from "../ui.js";
+import { go } from "../app.js";
 import { MAX_LINES, color, heatChart, heatKey, lineChart } from "../charts.js";
 import { bySeverity, findingView, lazy } from "./overview.js";
 
@@ -9,11 +10,13 @@ const whereOf = (s, many) => [many ? s.host : "", s.entity].filter(Boolean).join
 export async function show(root, ctx, kind, q) {
   const state = ctx.ov.kinds.find((k) => k.kind === kind), tool = ctx.tool(kind), runId = Number(q.get("run")) || state?.run?.id;
   const updated = () => { fill(root); show(root, ctx, kind, q); };
+  // a tool that reads a database is started again on the AWR repository page, with the same values
+  const again = (label, run, cls = "") => h("button", { type: "button", class: cls, onclick: tool.repository ? () => go(ctx.href("repo", { kind, run: run?.id }).slice(1)) : run?.options ? () => optionsForm(ctx, kind, run) : () => ctx.analyze([kind]).catch(fail) }, label);
   if (!runId) {
     const l = state?.latest;
     fill(root, card(tool.title, tool.summary, l && ["queued", "running"].includes(l.status) ? empty("The analysis is running. The result appears here when it is done.")
-      : l ? [h("div", { class: "error", style: { margin: "0 0 10px" } }, l.message || l.status), h("button", { type: "button", onclick: () => ctx.analyze([kind]).catch(fail) }, "Try again")]
-        : [empty("There is no result yet."), h("div", { style: { textAlign: "center" } }, h("button", { type: "button", class: "primary", onclick: () => ctx.analyze([kind]).catch(fail) }, "Analyse now"))]));
+      : l ? [h("div", { class: "error", style: { margin: "0 0 10px" } }, l.message || l.status), again("Try again", l)]
+        : [empty("There is no result yet."), h("div", { style: { textAlign: "center" } }, again("Analyse now", null, "primary"))]));
     return { updated };
   }
   const run = await get(`/api/runs/${runId}`), res = run.result, hosts = res.hosts;
@@ -31,16 +34,26 @@ export async function show(root, ctx, kind, q) {
   fill(root,
     run.current ? null : h("div", { class: "notice" }, `This is an older result, from ${when(run.created_at)}. `, h("a", { href: ctx.href(kind) }, "Show the current one"), "."),
     state?.latest && state.latest.id !== runId && state.latest.status === "failed" ? h("div", { class: "notice" }, `The last run failed (${state.latest.message}). This is the result before it.`) : null,
-    h("div", { class: "row", style: { marginBottom: "12px" } }, h("span", { class: "muted grow" }, tool.summary),
+    h("div", { class: "row", style: { marginBottom: "12px" } }, h("span", { class: "muted grow" }, tool.repository ? period(run) : tool.summary),
       hosts.length > 1 ? h("label", null, "Host", select([["", `All ${hosts.length}`], ...hosts], host, (v) => { host = v; drawFindings(); for (const fn of redraw) fn(); })) : null,
-      h("button", { type: "button", onclick: () => optionsForm(ctx, kind, run) }, "Options"), h("button", { type: "button", onclick: () => ctx.note({ page: kind }) }, "Add note")),
+      again(tool.repository ? "Change and run again" : "Options", run), h("button", { type: "button", onclick: () => ctx.note({ page: kind }) }, "Add note")),
     res.warnings.length ? h("div", { class: "notice" }, h("b", null, "Read this first"), h("ul", null, res.warnings.slice(0, 8).map((w) => h("li", null, w))), res.warnings.length > 8 ? h("details", null, h("summary", null, `${res.warnings.length - 8} more`), h("ul", null, res.warnings.slice(8).map((w) => h("li", null, w)))) : null) : null,
     res.kpis.length ? kpis(res.kpis) : null, findingsBox, cardsBox);
   drawFindings();
   fill(cardsBox, res.cards.map((c) => { try { return (CARDS[c.type] || (() => null))(c, env); } catch (e) { return card(c.title, null, errorBox(e)); } }));
-  if (!res.cards.length) fill(cardsBox, empty("The files hold no data this tool can show."));
+  if (!res.cards.length) fill(cardsBox, empty(tool.repository ? "The database holds nothing to show for this period." : "The files hold no data this tool can show."));
   return { updated };
 }
+
+/* ---------- tools that read an AWR database ---------- */
+// A click on a SQL_ID in a result reads that SQL for the same database and period.
+async function drill(ctx, run, sql_id) {
+  const { dbid, start, end, context } = run.params;
+  try { await ctx.startAwr("awrsql", { dbid, start, end, context, sql_id }); }
+  catch (e) { if (e.status === 409) { toast("Connect to the AWR repository again to read this SQL."); go(ctx.href("repo", { run: run.id, kind: "awrsql", sql_id }).slice(1)); } else fail(e); }
+}
+
+const period = (run) => `${run.params.repository || ""} · DBID ${run.params.dbid} · ${run.params.start} to ${run.params.end}`;
 
 function optionsForm(ctx, kind, run) {
   const inputs = run.options.map((o) => [o, o.type === "textarea" ? h("textarea", { rows: 4, value: run.params[o.key] ?? "" })
@@ -152,7 +165,7 @@ function tableCard(c, env) {
   const { ctx, run, res } = env, t = res.tables[c.table];
   if (!t || !t.rows) return null;
   const timed = t.columns.some((x) => x.type === "time") && !c.fixed, hostKey = t.columns.find((x) => x.key === "host");
-  const tab = serverTable(`/api/runs/${run.id}/tables/${c.table}`, t.columns, { window: () => (timed ? ctx.params() : {}), only: () => (env.host && hostKey ? `host=${env.host}` : ""), onTime: (ms) => ctx.around(ms), limit: c.limit || 25 });
+  const tab = serverTable(`/api/runs/${run.id}/tables/${c.table}`, t.columns, { window: () => (timed ? ctx.params() : {}), only: () => (env.host && hostKey ? `host=${env.host}` : ""), onTime: (ms) => ctx.around(ms), onSql: (id) => drill(ctx, run, id), limit: c.limit || 25 });
   if (timed) ctx.onWin(() => { if (tab.el.isConnected) tab.reload(); });
   if (hostKey) env.onHost(tab.reload);
   return card(c.title, c.sub, tab.el, [tab.search, h("button", { type: "button", class: "small", onclick: tab.csv }, "CSV")]);

@@ -1,7 +1,7 @@
 """Read-only AWR transfer queries and coverage-aware calculations.
 
-No Streamlit state or Oracle driver dependency: the repository accepts a DB-API
-connection, and the calculation functions accept ordinary row dictionaries.
+No dependency on the Oracle driver: the repository accepts a DB-API connection, and the
+calculation functions accept ordinary row dictionaries.
 """
 from __future__ import annotations
 

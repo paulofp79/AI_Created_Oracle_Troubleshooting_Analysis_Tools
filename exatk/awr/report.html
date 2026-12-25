@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="AWR_THEME">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>AWR RAC Transfer Explorer</title>
@@ -8,7 +8,7 @@
 </head>
 <body>
 <main>
-  <header><div><div class="eyebrow">ORACLE RAC · RETAINED AWR HISTORY</div><h1>Global Cache Transfer Flow</h1><p id="scope"></p></div><span class="badge">Snapshot playback</span></header>
+  <header><div><h1>RAC block transfers</h1><p id="scope"></p></div></header>
   <div id="warnings" role="status"></div>
   <section class="transport card">
     <div class="buttons"><button id="previous" aria-label="Previous snapshot">◀</button><button id="play" aria-pressed="false">▶ Play</button><button id="next" aria-label="Next snapshot">▶</button></div>
@@ -26,7 +26,7 @@
   <div class="layout">
     <section class="card network-card"><div class="card-head"><div><h2>Instance-to-instance transfers</h2><p id="networkCaption"></p></div><span class="badge">SOURCE → DESTINATION</span></div>
       <div id="network" class="network" role="img" aria-label="Directed RAC block transfer network"></div>
-      <div class="legend"><span style="--dot:#50d3c5">Congested &lt;2%</span><span style="--dot:#f5bc69">2–&lt;5%</span><span style="--dot:#ff7c88">≥5%</span></div>
+      <div class="legend"><span style="--dot:var(--ok)">Congested &lt;2%</span><span style="--dot:var(--warn)">2–&lt;5%</span><span style="--dot:var(--critical)">≥5%</span></div>
       <p class="note">Arrows show block sender → receiver. Width represents the selected blocks/sec rate. Animation illustrates direction; it does not replay individual blocks.</p>
     </section>
     <aside class="side">

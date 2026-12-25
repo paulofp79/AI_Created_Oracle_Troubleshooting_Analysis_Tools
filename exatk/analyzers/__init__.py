@@ -1,14 +1,16 @@
 """The tools: what each one reads, where it comes from, and which module analyses it.
 
 To add a tool, write a module with `analyze(files, ctx) -> Result` (see base.py), add an entry here, and teach
-exatk/ingest/detect.py to recognise its files. The browser needs no change."""
+exatk/ingest/detect.py to recognise its files. The browser needs no change.
+
+A tool with repository=True gets no files. It opens the AWR database itself with ctx.login (see awr.py)."""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from importlib import import_module
 from typing import Any, Callable
 
-GROUPS = ("Compute", "Storage", "Network", "Logs and CSV", "Oracle")
+GROUPS = ("Compute", "Storage", "Network", "Logs and CSV", "AWR")
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,12 @@ class Tool:
     module: str = ""
     options: tuple[dict[str, Any], ...] = field(default=())
     history: bool = False                # a log that can reach back months: it does not set the time range of the case
+    repository: bool = False             # reads an AWR database instead of files: started on the AWR repository page
+
+    @property
+    def steps(self) -> int:
+        """Progress steps of a tool that reads a database."""
+        return import_module(f"exatk.analyzers.{self.module or self.kind}").STEPS if self.repository else 0
 
     def analyzer(self) -> Callable:
         return import_module(f"exatk.analyzers.{self.module or self.kind}").analyze
@@ -28,6 +36,8 @@ class Tool:
     def run(self, files: list, ctx: Any) -> Any:
         """Analyse the files and apply what every tool shares."""
         res = self.analyzer()(files, ctx)
+        if self.repository:
+            return res
         if not res.series and not any(t["rows"] for t in res.tables.values()) and not res.warnings:
             res.warn("These files hold no data this tool can read.")
         res.shift(ctx.number("shift_minutes", 0))
@@ -46,6 +56,9 @@ CPUS = _opt("cpus", "CPUs on the host", "Used for run-queue and load limits. Emp
 
 PERIOD = (_opt("from", "Only from", "Example: 2026-12-01 09:00. Empty: from the first line.", "text"),
           _opt("until", "Only until", "Example: 2026-12-01 18:00. Empty: to the last line.", "text"))
+
+
+_DB = "A connection to a database with AWR data, its own or imported"
 
 
 def _exa(name: str) -> str:
@@ -109,6 +122,12 @@ _TOOLS = [
              _opt("group", "One line per", "A column such as INSTANCE_NUMBER or EVENT. Empty: found from the data.", "text"),
              _opt("order", "Dates like 05/08/2026", "Used only when a date can be read both ways.", "select",
                   values=[["", "find out"], ["dmy", "day/month/year"], ["mdy", "month/day/year"]]))),
+    # ---- AWR
+    Tool("awr", "AWR", "AWR", "Load, waits, SQL, active sessions and segments of one database and period, and a comparison with another period.",
+         _DB, history=True, repository=True),
+    Tool("awrsql", "AWR SQL", "AWR", "One SQL_ID: time per execution, plans, waits, services and instances.", _DB, history=True, repository=True),
+    Tool("ractransfer", "RAC transfers", "AWR", "Blocks sent between instances, snapshot by snapshot, and how many were congested.", _DB, history=True, repository=True),
+    Tool("awrquery", "AWR query", "AWR", "Your own SELECT over the DBA_HIST views, as a chart and a table.", _DB, history=True, repository=True),
 ]
 TOOLS: dict[str, Tool] = {t.kind: t for t in _TOOLS}
 
@@ -118,9 +137,9 @@ def tool(kind: str) -> Tool:
 
 
 def options(kind: str) -> list[dict[str, Any]]:
-    return [*TOOLS[kind].options, SHIFT]
+    return [] if TOOLS[kind].repository else [*TOOLS[kind].options, SHIFT]
 
 
 def catalog() -> list[dict[str, Any]]:
     return [{"kind": t.kind, "title": t.title, "group": t.group, "summary": t.summary, "accepts": t.accepts,
-             "options": options(t.kind)} for t in TOOLS.values()]
+             "options": options(t.kind), "repository": t.repository} for t in TOOLS.values()]

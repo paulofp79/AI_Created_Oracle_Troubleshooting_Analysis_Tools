@@ -77,7 +77,7 @@ export function show(root, ctx) {
     const failed = ov.kinds.filter((k) => k.latest?.status === "failed"), cause = ov.findings.filter((f) => f.mark === "cause");
     const hosts = [...new Set(ov.kinds.flatMap((k) => k.run?.summary?.hosts || []))];
     if (!ov.kinds.length) {
-      fill(top, h("div", { class: "drop" }, h("p", null, h("b", null, "This case has no files yet.")), h("p", null, "Add an ExaWatcher bundle, a log or any file the tools read. Each file is recognised and analysed for you."), h("a", { href: ctx.href("files") }, h("button", { type: "button", class: "primary" }, "Add files"))));
+      fill(top, h("div", { class: "drop" }, h("p", null, h("b", null, "This case has no files yet.")), h("p", null, "Add an ExaWatcher bundle, a log or any file the tools read. Each file is recognised and analysed for you."), h("a", { href: ctx.href("files") }, h("button", { type: "button", class: "primary" }, "Add files")), h("p", null, h("a", { href: ctx.href("repo") }, "Or read an AWR repository"))));
       return false;
     }
     fill(top, ov.unknown ? h("div", { class: "notice" }, `${num(ov.unknown)} file${ov.unknown > 1 ? "s were" : " was"} not recognised. `, h("a", { href: ctx.href("files") }, "Choose the tool for them on the Files tab"), ".") : null,

@@ -6,7 +6,13 @@
   const fmt = value => Number.isFinite(value) ? value.toLocaleString(undefined, {maximumFractionDigits: 2}) : '—';
   const esc = value => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clock = value => Date.parse(value + 'Z'); // Frame bounds retain source wall-clock fields.
-  const colors = {low:'#50d3c5',mid:'#f5bc69',high:'#ff7c88',blue:'#7eb8fc'};
+  const style = getComputedStyle(document.documentElement), css = name => style.getPropertyValue(name).trim();
+  const T = {}, colors = {};
+  function readTheme() {
+    Object.assign(T, {ink:css('--ink'), ink2:css('--ink-2'), grid:css('--grid'), surface:css('--surface'), surface2:css('--surface-2'), accent:css('--accent'), other:css('--s2'), onStatus:css('--on-status')});
+    Object.assign(colors, {low:css('--ok'), mid:css('--warn'), high:css('--critical')});
+  }
+  readTheme();
   const color = route => route.congPct >= 5 ? colors.high : route.congPct >= 2 ? colors.mid : colors.low;
   const charts = {};
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -64,9 +70,9 @@
   }
   function base(name) {
     return {backgroundColor:'transparent',animation:!reduced.matches,animationDurationUpdate:150,
-      textStyle:{color:'#bdd2df',fontFamily:'system-ui, sans-serif'},aria:{enabled:true},
-      tooltip:{confine:true,extraCssText:'max-width:min(440px,calc(100vw - 64px));white-space:normal;overflow-wrap:anywhere',backgroundColor:'#102536',borderColor:'#35556b',textStyle:{color:'#eaf5fb'}},
-      toolbox:{right:0,top:0,iconStyle:{borderColor:'#94b3c7'},feature:{saveAsImage:{title:'Save chart image',name:`AWR-${name}`,backgroundColor:'#102131',pixelRatio:2}}}};
+      textStyle:{color:T.ink2,fontFamily:'system-ui, sans-serif'},aria:{enabled:true},
+      tooltip:{confine:true,extraCssText:'max-width:min(440px,calc(100vw - 64px));white-space:normal;overflow-wrap:anywhere',backgroundColor:T.surface,borderColor:T.grid,textStyle:{color:T.ink}},
+      toolbox:{right:0,top:0,iconStyle:{borderColor:T.ink2},feature:{saveAsImage:{title:'Save chart image',name:`AWR-${name}`,backgroundColor:T.surface,pixelRatio:2}}}};
   }
   function chart(name) {
     if (!charts[name]) {
@@ -103,10 +109,10 @@
           lineStyle:{color:color(route),width:1+5*Math.sqrt(route[$('metric').value]/max)}}))},
         {type:'scatter',coordinateSystem:'cartesian2d',z:3,symbolSize:compact?32:42,
           data:nodes.map(node=>({value:positions.get(node.id),node,
-            itemStyle:{color:'#24435c',borderColor:focus?.type==='node'&&focus.key===node.id?'#fff':'#79b9d8',borderWidth:2},
-            label:{show:true,formatter:`${node.id}`,position:'inside',color:'#fff',fontWeight:700,fontSize:15}}))},
+            itemStyle:{color:T.surface2,borderColor:focus?.type==='node'&&focus.key===node.id?T.ink:T.accent,borderWidth:2},
+            label:{show:true,formatter:`${node.id}`,position:'inside',color:T.ink,fontWeight:700,fontSize:15}}))},
         {type:'scatter',coordinateSystem:'cartesian2d',silent:true,z:4,symbolSize:0,labelLayout:{hideOverlap:true},
-          data:nodes.map(node=>({value:positions.get(node.id),label:{show:true,formatter:compact&&nodes.length>8?node.name:`${node.name}\n${fmt(node.cacheGiB)} GiB`,position:'bottom',distance:compact?21:27,color:'#bbd8e8',fontSize:compact?9:10,lineHeight:14}}))}]
+          data:nodes.map(node=>({value:positions.get(node.id),label:{show:true,formatter:compact&&nodes.length>8?node.name:`${node.name}\n${fmt(node.cacheGiB)} GiB`,position:'bottom',distance:compact?21:27,color:T.ink2,fontSize:compact?9:10,lineHeight:14}}))}]
     },{notMerge:true});
   }
   function render() {
@@ -130,7 +136,7 @@
     $('coverage').textContent=`${label}: ${summary.valid.length}/${summary.expected} directed routes among instances with snapshots have valid deltas for every selected class. Cache activity: ${summary.activityCount}/${summary.nodes.length} instances. ${problems.join('; ')}`;
     const routes=[...summary.routes].sort((a,b)=>(b[$('metric').value]??-1)-(a[$('metric').value]??-1));
     const max=Math.max(1,...routes.map(route=>route[$('metric').value]||0));
-    $('routes').innerHTML=routes.length?routes.map(route=>`<button class="route" data-route="${esc(route.key)}"><span class="route-head"><span>Instance ${esc(route.key)}</span><strong style="color:${route.valid?color(route):'#9ab2c5'}">${fmt(route[$('metric').value])}/s</strong></span><small>${route.valid?`Mean ${fmt(route.avgUs)} µs · Congested ${fmt(route.congPct)}%`:esc(route.reason)}</small><span class="track"><i style="width:${(route[$('metric').value]||0)/max*100}%;background:${color(route)}"></i></span></button>`).join(''):'<p class="note">No route measurements for this selection.</p>';
+    $('routes').innerHTML=routes.length?routes.map(route=>`<button class="route" data-route="${esc(route.key)}"><span class="route-head"><span>Instance ${esc(route.key)}</span><strong style="color:${route.valid?color(route):T.ink2}">${fmt(route[$('metric').value])}/s</strong></span><small>${route.valid?`Mean ${fmt(route.avgUs)} µs · Congested ${fmt(route.congPct)}%`:esc(route.reason)}</small><span class="track"><i style="width:${(route[$('metric').value]||0)/max*100}%;background:${color(route)}"></i></span></button>`).join(''):'<p class="note">No route measurements for this selection.</p>';
     $('cacheTable').innerHTML='<table><thead><tr><th>Inst.</th><th>GiB</th><th>Est. hits/s</th><th>Miss proxy/s</th><th>Hit %</th></tr></thead><tbody>'+frame.nodes.map(node=>`<tr><td><button data-node="${node.id}" title="${esc(node.name)} · ${esc(node.host)}">${node.id}</button></td><td>${fmt(node.cacheGiB)}</td><td title="${esc(node.activity.reason||'Estimated cache hits')}">${fmt(node.activity.hitRate)}</td><td>${fmt(node.activity.missRate)}</td><td>${fmt(node.activity.hitPct)}</td></tr>`).join('')+'</tbody></table>';
     renderNetwork(summary);renderMatrix(summary);markTime();
   }
@@ -145,23 +151,22 @@
       second.push({value:[clock(summary.frame.end),summary[secondKey]],frameIndex:i});
     });
     const option=base(name);
-    chart(name).setOption({...option,useUTC:true,grid:{left:64,right:52,top:60,bottom:72},
-      legend:{data:[firstName,secondName],top:5,textStyle:{color:'#bad2e1'}},
+    chart(name).setOption({...option,useUTC:true,grid:[{left:70,right:24,top:58,height:125},{left:70,right:24,top:222,height:85}],
+      legend:{data:[firstName,secondName],top:5,textStyle:{color:T.ink2}},
       tooltip:{...option.tooltip,trigger:'axis',formatter:params=>{
         const point=params.find(p=>Number.isInteger(p.data.frameIndex));
         if(!point)return 'No snapshot in this gap';
         const s=summaries[point.data.frameIndex];
         return `SNAP ${s.frame.snap} · ${esc(s.frame.end.replace('T',' '))}<br>${esc(firstName)}: ${fmt(s[firstKey])}/s<br>${esc(secondName)}: ${fmt(s[secondKey])}%<br>${name==='activity'?`${s.activityCount}/${s.nodes.length} instances with hit estimates`:`${s.valid.length}/${s.expected} routes measured`}${s.frame.boundary?'<br>Full interval overlaps requested boundary':''}`;
-      }},xAxis:{type:'time',axisLabel:{color:'#9eb7c9',hideOverlap:true}},
-      yAxis:[{type:'value',min:0,name:'per sec',axisLabel:{color:'#9eb7c9'},splitLine:{lineStyle:{color:'#294153'}}},
-        {type:'value',min:0,max:100,name:'%',axisLabel:{color:'#9eb7c9'},splitLine:{show:false}}],
-      dataZoom:[{type:'inside',filterMode:'none'},{type:'slider',bottom:8,height:25,filterMode:'none',textStyle:{color:'#9eb7c9'}}],
-      series:[{id:'rate',name:firstName,type:'line',data:first,connectNulls:false,showSymbol:summaries.length<100,symbolSize:7,lineStyle:{width:2,color:colors.low},itemStyle:{color:colors.low},areaStyle:{color:colors.low,opacity:.08}},
-        {id:'percent',name:secondName,type:'line',yAxisIndex:1,data:second,connectNulls:false,showSymbol:summaries.length<100,symbolSize:6,lineStyle:{width:1.5,color:name==='activity'?colors.blue:colors.high},itemStyle:{color:name==='activity'?colors.blue:colors.high}}]
+      }},axisPointer:{link:[{xAxisIndex:'all'}]},
+      xAxis:[0,1].map(i=>({type:'time',gridIndex:i,min:clock(data.frames[0].begin),max:clock(data.frames[data.frames.length-1].end),axisLabel:{show:i===1,color:T.ink2,hideOverlap:true},axisLine:{lineStyle:{color:T.grid}},axisTick:{show:i===1}})),
+      yAxis:['per sec','%'].map((unit,i)=>({type:'value',gridIndex:i,min:0,max:i===1&&name==='activity'?100:undefined,name:unit,splitNumber:3,nameTextStyle:{color:T.ink2},axisLabel:{color:T.ink2},splitLine:{lineStyle:{color:T.grid}}})),
+      dataZoom:[{type:'inside',xAxisIndex:[0,1],filterMode:'none'},{type:'slider',xAxisIndex:[0,1],bottom:8,height:22,filterMode:'none',textStyle:{color:T.ink2}}],
+      series:[['rate',firstName,first,T.accent],['percent',secondName,second,T.other]].map(([id,label,points,line],i)=>({id,name:label,type:'line',xAxisIndex:i,yAxisIndex:i,data:points,connectNulls:false,showSymbol:summaries.length<100,symbolSize:6,lineStyle:{width:2,color:line},itemStyle:{color:line}}))
     },{notMerge:true});
   }
   function markTime(){
-    for(const name of ['timeline','activity']) if(charts[name]) charts[name].setOption({series:[{id:'rate',markLine:{symbol:'none',silent:true,animation:false,data:[{xAxis:clock(data.frames[index].end),label:{show:false},lineStyle:{type:'dashed',color:'#b9d8e8'}}]}}]});
+    for(const name of ['timeline','activity']) if(charts[name]) charts[name].setOption({series:['rate','percent'].map(id=>({id,markLine:{symbol:'none',silent:true,animation:false,data:[{xAxis:clock(data.frames[index].end),label:{show:false},lineStyle:{type:'dashed',color:T.ink2}}]}}))});
   }
   function renderMatrix(summary){
     const ids=summary.frame.nodes.map(node=>node.id);
@@ -175,11 +180,11 @@
     const range=i=>zoom[i]?{start:zoom[i].start,end:zoom[i].end}:{startValue:0,endValue:Math.max(0,Math.min(ids.length-1,columns-1))};
     instance.setOption({...option,grid:{left:80,right:35,top:40,bottom:70},
       tooltip:{...option.tooltip,formatter:params=>tooltip(params.data.route)},
-      xAxis:{type:'category',data:ids.map(id=>`Inst ${id}`),axisLabel:{color:'#aec7d8',fontSize:10},splitArea:{show:true,areaStyle:{color:['#193043','#14293a']}}},
-      yAxis:{type:'category',data:ids.map(id=>`Inst ${id}`),inverse:true,axisLabel:{color:'#aec7d8',fontSize:10},splitArea:{show:true}},
+      xAxis:{type:'category',data:ids.map(id=>`Inst ${id}`),axisLabel:{color:T.ink2,fontSize:10},splitArea:{show:true,areaStyle:{color:[T.surface,T.surface2]}}},
+      yAxis:{type:'category',data:ids.map(id=>`Inst ${id}`),inverse:true,axisLabel:{color:T.ink2,fontSize:10},splitArea:{show:true}},
       dataZoom:[{type:'slider',xAxisIndex:0,bottom:8,height:20,...range(0)},...(ids.length>15?[{type:'slider',yAxisIndex:0,right:0,width:16,...range(1)}]:[])],
       series:[{type:'heatmap',data:summary.valid.map(route=>({value:[ids.indexOf(route.dst),ids.indexOf(route.src),route[$('metric').value]],route,itemStyle:{color:color(route)}})),
-        itemStyle:{borderColor:'#102131',borderWidth:3,borderRadius:4},label:{show:true,fontSize:10,color:'#102131',formatter:p=>p.value[2]>=10000?p.value[2].toLocaleString('en',{notation:'compact',maximumFractionDigits:1}):fmt(p.value[2])},emphasis:{itemStyle:{borderColor:'#fff',borderWidth:2}}}]
+        itemStyle:{borderColor:T.surface,borderWidth:3,borderRadius:4},label:{show:true,fontSize:10,color:T.onStatus,formatter:p=>p.value[2]>=10000?p.value[2].toLocaleString('en',{notation:'compact',maximumFractionDigits:1}):fmt(p.value[2])},emphasis:{itemStyle:{borderColor:T.ink,borderWidth:2}}}]
     },{notMerge:true});instance.resize();
   }
   function refresh(){
@@ -218,7 +223,10 @@
   let networkCompact=null;
   new ResizeObserver(()=>{Object.values(charts).forEach(c=>c.resize());const columns=Math.max(3,Math.min(18,Math.floor(($('matrix').clientWidth-100)/48)));if(columns!==matrixColumns&&summaries[index])renderMatrix(summaries[index]);const compact=$('network').clientWidth<500;if(compact!==networkCompact&&summaries[index]){networkCompact=compact;renderNetwork(summaries[index]);}}).observe(document.querySelector('main'));
   reduced.addEventListener('change',()=>render());
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{readTheme();refresh();});
   // Read-only inspection surface for browser validation; does not expose credentials.
   window.awrTransfer={charts,get summaries(){return summaries;},get index(){return index;},get focus(){return focus;}};
   refresh();
+  // Inside the case page the frame takes the height of the report. Only a number is sent.
+  if(parent!==window)new ResizeObserver(()=>parent.postMessage({reportHeight:Math.ceil(document.body.getBoundingClientRect().height)},'*')).observe(document.body);
 })();

@@ -29,6 +29,7 @@ class JobManager:
         self._queue: queue.Queue[int | None] = queue.Queue()
         self._procs: dict[int, subprocess.Popen] = {}
         self._cancelled: set[int] = set()
+        self._logins: dict[int, dict[str, Any]] = {}      # run -> database login, in memory until the run starts
         self._lock = threading.Lock()
         self._closing = False
         for r in db.active_runs():              # left behind by a stopped server
@@ -67,12 +68,23 @@ class JobManager:
             self._queue.put(rid)
         return out
 
+    def submit_awr(self, case_id: int, kind: str, user: str, params: dict[str, Any], login: dict[str, Any]) -> int:
+        """Queue a run that reads an AWR database. It has steps instead of files."""
+        for r in self.db.active_runs(case_id):
+            if r["kind"] == kind:
+                self.cancel(r["id"], "Replaced by a newer run.")
+        rid = self.db.add_run(case_id, kind, user, TOOLS[kind].steps, params)
+        self._logins[rid] = login
+        self._queue.put(rid)
+        return rid
+
     def cancel(self, run_id: int, why: str = "Stopped.") -> bool:
         with self._lock:
             run = self.db.get_run(run_id)
             if run is None or run["status"] not in ("queued", "running"):
                 return False
             self._cancelled.add(run_id)
+            self._logins.pop(run_id, None)
             proc = self._procs.get(run_id)
             self.db.update_run(run_id, status="cancelled", ended_at=utcnow(), message=why)
         if proc is not None:
@@ -111,7 +123,7 @@ class JobManager:
         run = self.db.get_run(rid)
         if run is None or run["status"] != "queued":
             return
-        case_id, tmp = run["case_id"], self._tmp(run)
+        case_id, tmp, login = run["case_id"], self._tmp(run), self._logins.pop(rid, None)
         shutil.rmtree(tmp, ignore_errors=True)
         tmp.mkdir(parents=True, mode=0o700)
         root = self.settings.case_dir(case_id) / "files"
@@ -122,6 +134,7 @@ class JobManager:
             if f["meta"].get("cpus"):
                 cpus[f["host"]] = f["meta"]["cpus"]
         spec = {"kind": run["kind"], "params": run["params"], "cpus": cpus, "kinds": sorted({f["kind"] for f in everything}),
+                "login": login is not None,
                 "out": str(tmp / "result"),
                 "files": [{"path": str(root / f["stored"]), "name": f["name"], "host": f["host"], "meta": f["meta"]} for f in files]}
         (tmp / "spec.json").write_text(json.dumps(spec), encoding="utf-8")
@@ -133,9 +146,15 @@ class JobManager:
                     shutil.rmtree(tmp, ignore_errors=True)
                     return
                 proc = subprocess.Popen([sys.executable, "-m", "exatk.worker", str(tmp / "spec.json")], cwd=ROOT,
-                                        stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err, text=True)
+                                        stdin=subprocess.PIPE if login else subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=err, text=True)
                 self._procs[rid] = proc
-                self.db.update_run(rid, status="running", started_at=utcnow(), files=len(files))
+                self.db.update_run(rid, status="running", started_at=utcnow(), **({} if login else {"files": len(files)}))
+            if login:
+                try:
+                    proc.stdin.write(json.dumps(login) + "\n")
+                    proc.stdin.close()
+                except OSError:                  # it ended before it read the login; its exit code says why
+                    pass
             last = 0.0
             assert proc.stdout is not None
             for line in proc.stdout:

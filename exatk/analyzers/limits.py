@@ -56,6 +56,22 @@ LIMITS: dict[str, Limit] = {
     "cellm.CD_IO_TM_R_LG_RQ.hd": Limit("Cell metrics", "CD_IO_TM_R_LG_RQ, hard disk", 25000, 50000, "µs", "Time of one large read from a hard disk. The same limits as for Iostat."),
     "fc.cold": Limit("Flash cache", "Hit ratio of a large object", 50, None, "%", "Objects above 50 MB (Options) that take room and are rarely read from it."),
     "fc.skew": Limit("Flash cache", "One cell against the average", 20, None, "% difference", "Cells of one rack should cache about the same amount."),
+    "awr.aas": Limit("AWR", "Active sessions per CPU", 1, 2, "× CPUs", "DB time per second against the CPUs of the host. Above 1 sessions wait, for CPU or for something else."),
+    "awr.hostcpu": Limit("AWR", "Host CPU busy", 80, 95, "%", "The same limits as for CPU per core, here as the average of a whole AWR interval."),
+    "awr.rowlock": Limit("AWR", "Row locks, share of DB time", 5, 20, "%", "Time of enq: TX - row lock contention. The application blocks itself."),
+    "awr.cluster": Limit("AWR", "Cluster waits, share of DB time", 15, 30, "%", "Time of all global cache waits."),
+    "awr.congested": Limit("AWR", "Congested block transfers", 2, 5, "%", "Transfers that waited for a busy LMS process. The same limits as on the RAC transfer page."),
+    "awr.lost": Limit("AWR", "Lost blocks", 1, None, "in the period", "gc cr/current block lost. A healthy interconnect loses none."),
+    "awr.sql": Limit("AWR", "One SQL, share of DB time", 30, None, "%", "Tuning this SQL alone would change the load of the database."),
+    "awr.plan": Limit("AWR SQL", "New plan against the old one", 2, None, "× elapsed time", "Elapsed time per execution of a plan against the plan before it."),
+    "awr.wait.cell single block physical read": Limit("AWR", "cell single block physical read", 2, 10, "ms", "Flash answers well below 1 ms. More means reads from hard disk or a busy cell."),
+    "awr.wait.cell multiblock physical read": Limit("AWR", "cell multiblock physical read", 10, 30, "ms", "Large reads that were not offloaded. More means reads from hard disk or a busy cell."),
+    "awr.wait.db file sequential read": Limit("AWR", "db file sequential read", 5, 20, "ms", "One-block reads without Exadata storage."),
+    "awr.wait.db file scattered read": Limit("AWR", "db file scattered read", 10, 30, "ms", "Large reads without Exadata storage."),
+    "awr.wait.log file sync": Limit("AWR", "log file sync", 5, 20, "ms", "Every commit waits this long. Compare with log file parallel write: a large gap points to CPU or to too many commits."),
+    "awr.wait.log file parallel write": Limit("AWR", "log file parallel write", 2, 10, "ms", "The write of the log writer itself. With Exadata smart flash log it stays below 1 ms."),
+    "awr.wait.gc cr block 2-way": Limit("AWR", "gc cr block 2-way", 1, 5, "ms", "A block from another instance. More points to the network or to busy LMS processes."),
+    "awr.wait.gc current block 2-way": Limit("AWR", "gc current block 2-way", 1, 5, "ms", "A block from another instance. More points to the network or to busy LMS processes."),
 }
 
 
