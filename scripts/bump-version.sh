@@ -10,5 +10,5 @@ case "${1:-}" in
   patch) new="$MA.$MI.$((PA + 1))" ;;
   *) [[ "${1:-}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "usage: $0 X.Y.Z | major | minor | patch   (current: $current)" >&2; exit 2; }; new="$1" ;;
 esac
-sed -i "s/^__version__ = \".*\"/__version__ = \"$new\"/" "$FILE"
+sed -i.bak "s/^__version__ = \".*\"/__version__ = \"$new\"/" "$FILE" && rm "$FILE.bak"      # works with GNU and BSD sed
 echo "version $current -> $new"

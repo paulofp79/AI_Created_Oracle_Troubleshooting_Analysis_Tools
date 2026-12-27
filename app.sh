@@ -70,14 +70,17 @@ PYEOF
 }
 
 do_install() {
-  local base=""
+  local base="" venv="$DIR/.venv"
+  if [[ -x "$venv/bin/python" ]] && ! "$venv/bin/python" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+    die "$venv has $("$venv/bin/python" -V 2>&1), and Python 3.11 or later is needed. Move it away and run ./app.sh install again: mv '$venv' '$venv.old'"
+  fi
   for c in "${EXATK_BASE_PYTHON:-}" python3.13 python3.12 python3.11 python3; do
     if [[ -n "$c" ]] && command -v "$c" >/dev/null && "$c" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then base="$c"; break; fi
   done
   [[ -n "$base" ]] || die "Python 3.11 or later was not found (Oracle Linux: dnf install -y python3.11 python3.11-pip)"
-  [[ -x "$DIR/.venv/bin/python" ]] || "$base" -m venv "$DIR/.venv"
-  "$DIR/.venv/bin/python" -m pip install -q -r "$DIR/requirements.txt"
-  echo "Installed with $("$DIR/.venv/bin/python" -V). Next: ./app.sh set-password, then ./app.sh start"
+  [[ -x "$venv/bin/python" ]] || "$base" -m venv "$venv"
+  "$venv/bin/python" -m pip install -q -r "$DIR/requirements.txt"
+  echo "Installed with $("$venv/bin/python" -V). Next: ./app.sh set-password, then ./app.sh start"
 }
 
 do_start() {
@@ -90,7 +93,9 @@ do_start() {
     die "no login exists yet. Create the first one (it becomes an admin): ./app.sh set-password"
   fi
   printf '\n==== %s start\n' "$(date '+%F %T')" >> "$LOG_FILE"
-  (cd "$DIR" && umask 077 && exec setsid "$PY" -m exatk >> "$LOG_FILE" 2>&1 < /dev/null) &
+  # its own session, so that closing the terminal does not end it (macOS has no setsid command)
+  (cd "$DIR" && umask 077 && exec "$PY" -c 'import os, sys; os.setsid(); os.execv(sys.executable, [sys.executable, *sys.argv[1:]])' \
+    -m exatk >> "$LOG_FILE" 2>&1 < /dev/null) &
   echo $! > "$PID_FILE"
   addr="$(url)"
   for _ in $(seq 1 60); do
