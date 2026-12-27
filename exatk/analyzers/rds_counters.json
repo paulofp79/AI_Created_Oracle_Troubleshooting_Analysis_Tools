@@ -1,0 +1,82 @@
+{
+ "cong_send_blocked": {
+  "severity": "warning",
+  "explanation": "A blocking local socket could not send until a peer congestion update indicated space was available.",
+  "implication": "This corresponds with delays and points to congestion on a peer socket. Identify the congested peer and determine whether traffic is excessive or peer consumers lack resources."
+ },
+ "cong_send_error": {
+  "severity": "warning",
+  "explanation": "A non-blocking local socket could not send because the peer socket was full (ENOBUFS).",
+  "implication": "This corresponds with delays and is the non-blocking form of cong_send_blocked. Investigate the congested peer, traffic volume, and peer resource availability."
+ },
+ "cong_update_queued": {
+  "severity": "advisory",
+  "explanation": "A local socket congestion-map change was sent to its peer(s).",
+  "implication": "Local consumers are not draining sockets as fast as data arrives. Small or occasional increases are normal on busy systems; investigate sustained activity or correlation with delays."
+ },
+ "cong_update_received": {
+  "severity": "advisory",
+  "explanation": "A congestion-map change was received from a peer socket.",
+  "implication": "A peer is not draining data as fast as it arrives. Small or occasional increases are normal; investigate sustained activity or related performance symptoms."
+ },
+ "conn_reset": {
+  "severity": "warning",
+  "explanation": "A local connection was reset and message state was cleared.",
+  "implication": "Many resets are benign (for example, process death or peer shutdown). Investigate only consistent, large increases together with related errors, CQ errors, or RAC events."
+ },
+ "ib_ack_send_failure": {
+  "severity": "critical",
+  "explanation": "An acknowledgement could not be posted to InfiniBand hardware; the connection is dropped and restarted.",
+  "implication": "This is uncommon and causes delays. Investigate RDS and IB kernel debug buffers, syslog, and InfiniBand switch performance and error counters."
+ },
+ "ib_rdma_mr_pool_wait": {
+  "severity": "critical",
+  "explanation": "Insufficient memory was available for an RDMA FMR-pool allocation, so processes waited for reuse.",
+  "implication": "This causes severe delays and is uncommon. Check workload pressure, VM bugs, slow database processes returning MRs, memory leaks, TEMP spills, and excessive Exadata I/O."
+ },
+ "ib_rx_ring_empty": {
+  "severity": "warning",
+  "explanation": "No receive-work-queue entries were available for incoming messages.",
+  "implication": "This corresponds with delays because local processes are not consuming messages fast enough. Check CPU/resource starvation, VM issues affecting RDS workers, and incoming RDS volume."
+ },
+ "ib_rx_refill_from_thread": {
+  "severity": "advisory",
+  "explanation": "An RDS worker refilled a receive queue that was running low on work-queue entries.",
+  "implication": "This can precede ib_rx_ring_empty, although successful refills may be benign. Correlate it with ib_rx_ring_empty and local resource pressure."
+ },
+ "ib_tx_ring_full": {
+  "severity": "warning",
+  "explanation": "The transmit work queue was full with outstanding outgoing messages.",
+  "implication": "This corresponds with delays and suggests the receiving peer cannot keep up. Look for ib_rx_ring_empty on the peer and local cong_update_received or send_queue_full increases."
+ },
+ "ib_tx_stalled": {
+  "severity": "critical",
+  "explanation": "Transmission stalled because an acknowledgement for a peer queue took too long.",
+  "implication": "This is uncommon and indicates a problem sending to peer InfiniBand hardware. Investigate the peer and IB fabric health."
+ },
+ "recv_drop_bad_checksum": {
+  "severity": "critical",
+  "explanation": "An RDS message header was invalid and the connection was dropped.",
+  "implication": "This is uncommon and suggests data corruption. Inspect IB/RDS driver debug buffers and syslog, identify the originating path, and investigate corruption on that path."
+ },
+ "recv_drop_dead_sock": {
+  "severity": "warning",
+  "explanation": "A message arrived for a dead or orphaned socket and was dropped.",
+  "implication": "A small amount can be a process-death race. For large or persistent increases, look for failing DB processes or abnormal database shutdown."
+ },
+ "recv_drop_no_sock": {
+  "severity": "warning",
+  "explanation": "A message arrived for a closed socket and was dropped.",
+  "implication": "A small amount can be a process-death race. For large or persistent increases, look for failing DB processes or abnormal database shutdown."
+ },
+ "recv_drop_old_seq": {
+  "severity": "warning",
+  "explanation": "A message with an old sequence number arrived and was dropped.",
+  "implication": "This is uncommon and can follow retransmission after a path failover. Check local and peer messages files and RDS kernel debug buffers for fabric path failovers."
+ },
+ "send_queue_full": {
+  "severity": "warning",
+  "explanation": "An RDS socket send buffer was full.",
+  "implication": "This corresponds with delays: non-blocking sendmsg calls fail with EAGAIN and blocking calls wait for ACKs. Investigate peer throughput and the sources of outstanding traffic."
+ }
+}

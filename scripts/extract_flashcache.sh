@@ -20,8 +20,8 @@
 #     silently mixing into the data.
 #   - Adds a run timestamp column so multiple runs can be loaded into the
 #     same table and trended over time.
-#   - Emits clean CSV with a header, ready for flashcache_views.sql or
-#     flashcache_dashboard.html - no sed/whitespace-collapsing needed.
+#   - Emits clean CSV with a header, ready for sql/flashcache_views.sql or for a
+#     case of the Exadata Troubleshooting Toolkit (page "Flash cache content").
 #
 # Usage:
 #   ./extract_flashcache.sh -g /home/oracle/cell_group -o /tmp/fc_data
@@ -90,9 +90,14 @@ while IFS= read -r line; do
   cell="${line%%:*}"
   rest="${line#*: }"
   # Real data rows are space-separated attribute values, in the order requested.
-  # Anything that doesn't parse into 11 fields is treated as an error/warning line.
+  # cellcli prints nothing for an empty dbUniqueName (databases without a name, dropped databases), so such a row
+  # has 10 fields, all numbers. Put the empty name back; without this every value would move one column to the left.
   read -r -a fields <<< "$rest"
-  if [[ ${#fields[@]} -ge 11 ]]; then
+  if [[ ${#fields[@]} -eq 10 && "${fields[1]}" =~ ^[0-9]+$ && "${fields[9]}" =~ ^[0-9]+$ ]]; then
+    fields=("${fields[0]}" "" "${fields[@]:1}")
+  fi
+  # Anything that is not 11 fields, with numbers where numbers belong, is an error or a warning line.
+  if [[ ${#fields[@]} -eq 11 && "${fields[0]}" =~ ^[0-9]+$ && "${fields[2]}" =~ ^[0-9]+$ && "${fields[10]}" =~ ^[0-9]+$ ]]; then
     printf '%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s\n' \
       "$RUN_TS" "$cell" "${fields[0]}" "${fields[1]}" "${fields[2]}" "${fields[3]}" \
       "${fields[4]}" "${fields[5]}" "${fields[6]}" "${fields[7]}" "${fields[8]}" \
@@ -106,7 +111,7 @@ ROWS=$(($(wc -l < "$DATAFILE") - 1))
 echo "Done. $ROWS flash cache entries written to $DATAFILE"
 
 if [[ -s "$ERRFILE" ]]; then
-  echo "WARNING: $(wc -l < "$ERRFILE") line(s) did not parse as data - see $ERRFILE" >&2
+  echo "WARNING: $(wc -l < "$ERRFILE") line(s) are not data - see $ERRFILE" >&2
   echo "         (common causes: ssh timeout/unreachable cell, cellcli permission" >&2
   echo "         error, or a cell name containing ':' confusing the split above)" >&2
 fi

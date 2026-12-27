@@ -1,139 +1,74 @@
-# Sample Data Files
+# Sample data and input formats
 
-This directory contains example input files for testing the Oracle Exadata Troubleshooting Tools.
+## Make a sample capture
 
-## Expected File Formats
-
-### For ECS_Analysis.py
-
-**File:** `sample_ecstat.dat`
-
-```
-# ECStatJSONExaWatcher collected data
-# Sample Interval(s): 5
-# Collection started: 2025-08-05 10:00:00
-zzz <2025-08-05T10:00:00.000-0000>
-{
-  "celldisk stats": [
-    {
-      "timestampFormatted": "2025-08-05 10:00:00",
-      "intendedDeviceType": "FD",
-      "stats": {
-        "reads": {"iops": 1000, "bytes": 4096000},
-        "writes": {"iops": 500, "bytes": 2048000}
-      }
-    }
-  ]
-}
-zzz <2025-08-05T10:00:05.000-0000>
-...
+```bash
+.venv/bin/python tools/make_sample.py samples/demo
 ```
 
-### For RDS_Info_Analysis.html
+It writes two hours of an invented system with one incident between 09:50 and 10:20. Names, addresses and values are
+synthetic, and git ignores the folder.
 
-**File:** `sample_rds.dat`
+Add `ExaWatcher_demodb01_….tar.gz` to a case. It holds everything: the ExaWatcher files of one database node and three
+cells, an alert log, a listener log, cell metrics, CPUManager files, flash cache CSV files and a SQL*Plus spool. The
+folders next to it hold the same files unpacked, to try them one by one.
 
-```
-zzz <2025-08-05T10:00:00.000-0000>
-send_lock_contention 12345
-send_lock_queue_raced 678
-cong_update_queued 910
-cong_update_received 1112
-cong_send_error 0
-ib_tx_ring_full 50
-ib_tx_stalled 25
-zzz <2025-08-05T10:00:05.000-0000>
-send_lock_contention 12347
-send_lock_queue_raced 678
-cong_update_queued 911
-cong_update_received 1114
-cong_send_error 1
-ib_tx_ring_full 50
-ib_tx_stalled 25
-```
+Never put real captures, logs or host names in this repository.
 
-Each RDS collection block must start with a `zzz <timestamp>` marker. The RDS Info Analysis chart and automatic findings use these timestamps to align counter values and calculate counter increases.
+## What each input looks like
 
-### For CPU_Charts_From_ATP_Files.html
+The toolkit looks at the content of a file, and at its name where that helps. If it gets one wrong, choose the tool
+yourself on the **Files** tab.
 
-**File:** `CPUManager_sample.zip` containing `CPUManager_*.json`
+### ExaWatcher
 
-```json
-{
-  "statNames": ["timestamp", "%usr", "%nice", "%sys", "%idle", "%wio", "%irq", "%softirq", "%steal"],
-  "values": [
-    [1725523200000, 25.5, 0.0, 10.2, 60.3, 2.0, 0.5, 0.5, 1.0],
-    [1725523260000, 30.2, 0.0, 12.1, 55.7, 1.5, 0.3, 0.2, 0.0]
-  ]
-}
+Give it the archive of `GetExaWatcherResults.sh`, or single files. Collect from every database node, and from the storage
+cells too, because only they have Cell I/O:
+
+```bash
+/opt/oracle.ExaWatcher/GetExaWatcherResults.sh --from 12/01/2026_09:00:00 --to 12/01/2026_11:00:00
 ```
 
-### For vmstat_multi_plot.html
-
-**File:** `sample_vmstat.txt`
+File names look like `2026_12_01_09_00_00_VmstatExaWatcher_demodb01.dat.xz`. Each file has a header and then samples:
 
 ```
-# Starting Time: 2025/08/05 10:00:00
+# Starting Time:	12/01/2026 09:00:00
+# Collection Module:	VmstatExaWatcher
+zzz <12/01/2026 09:00:00> Count:720
 procs -----------memory---------- ---swap-- -----io---- -system-- ------cpu-----
- r  b   swpd   free   buff  cache   si   so    bi    bo   in   cs us sy id wa st
-10:00:00  1  0      0 8000000 200000 4000000    0    0    10    20 1000 2000 25 10 60  5  0
-10:00:01  2  0      0 7950000 200000 4000000    0    0    15    25 1100 2100 28 12 55  5  0
 ```
 
-### For Netstat_Analyzer.py
+### Alert log and listener log
 
-**File:** ExaWatcher netstat output, optionally compressed as `.xz`
+Text or `log.xml`, plain or compressed. Any length works. Set *Only from* and *Only until* under Options to read one
+period of a log that covers months.
 
-```text
-# Starting Time: 2026/09/10 10:00:00
-# Sample Interval(s): 60
-zzz <09/10/2026 10:00:00> subcount:
-Iface MTU RX-OK RX-ERR RX-DRP RX-OVR TX-OK TX-ERR TX-DRP TX-OVR Flg
-bondeth0 1500 100 0 0 0 200 0 0 0 BMRU
-InOctets: 1000000
-OutOctets: 2000000
-10 segments retransmitted
-1000 segments sent
-TCPTimeouts: 0
-zzz <09/10/2026 10:01:00> subcount:
-Iface MTU RX-OK RX-ERR RX-DRP RX-OVR TX-OK TX-ERR TX-DRP TX-OVR Flg
-bondeth0 1500 200 0 1 0 400 0 0 0 BMRU
-InOctets: 101000000
-OutOctets: 202000000
-11 segments retransmitted
-2000 segments sent
-TCPTimeouts: 1
+### Cell metrics
+
+Output of `list metrichistory`, from one cell or many:
+
+```bash
+dcli -g cell_group -l root "cellcli -e list metrichistory where name like \'CD_IO_.*\' and collectionTime \> \'2026-12-01T09:00:00-03:00\'" > metrichistory.lst
 ```
 
-The analyzer calculates rates from the cumulative `InOctets` and `OutOctets`
-counters. Enter an aggregate bidirectional capacity in the sidebar if a
-percentage utilization view is needed.
-
-### For alertlog_analyzer.html
-
-**File:** `alert_DBNAME.log`
-
 ```
-2025-08-05T10:00:00.000000+00:00
-Starting ORACLE instance (normal) (OS id: 12345)
-2025-08-05T10:00:05.000000+00:00
-ORA-00600: internal error code, arguments: [kghstack_underflow_internal_3]
-2025-08-05T10:00:10.000000+00:00
-ERROR: failed to open file
+democel01: CD_IO_TM_R_LG_RQ    FD_00_democel01    212 us/request    2026-12-01T09:00:00-03:00
 ```
 
-### For Exa_Cell_Metrics_Chart.html
+### ATP CPU
 
-**File:** `sample_metrics.lst` (tab-separated)
+`CPUManager_*.json`, or a zip with a folder per node. Node names come from the folders. Without them, files are told apart
+by their values.
 
+### Flash cache content
+
+CSV of `scripts/extract_flashcache.sh`. Two or more runs show how the content changes.
+
+### CSV charts
+
+Any CSV, TSV or SQL*Plus spool with a heading. The first column that holds dates becomes the axis. For SQL*Plus, use:
+
+```sql
+set markup csv on
+spool result.csv
 ```
-1	FC_IO_RQ_R_MISS_SEC	cell01	150.5	2025-08-05 10:00:00
-2	FC_IO_RQ_R_MISS_SEC	cell01	145.2	2025-08-05 10:01:00
-3	FC_IO_BY_W_POPULATE_SEC	cell01	200.0	2025-08-05 10:00:00
-```
-
-## Notes
-
-- All sample files should be placed in this directory
-- Files can be used to verify tool functionality
-- Timestamps should be adjusted to match your testing timeframe

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime state and logs (never commit: they hold host names, addresses and case data)
+*.log
+run/
+app.env
+.awr_recent_connections.json
+
+# Collected system data belongs in a case, not in git
+ExaWatcher_*/
+*.dat
+*.dat.xz
+*.dat.bz2
+*.trc
+
+# Generated demo bundle: python tools/make_sample.py
+samples/demo/
+
+# Editors and OS
+.DS_Store
+.idea/
+.vscode/
