@@ -5,7 +5,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from .. import __version__
-from ..auth import AUTH_COOKIE, CSRF_COOKIE, IDLE_S, AuthStore, check_new_password, hash_password, verify_password
+from ..auth import ABSOLUTE_S, AUTH_COOKIE, CSRF_COOKIE, AuthStore, check_new_password, hash_password, verify_password
 from .deps import db, settings
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -47,9 +47,10 @@ def login(body: LoginIn, request: Request):
     db(request).audit(body.username, "login", params={"ip": ip})
     secure = settings(request).secure_cookies
     out = JSONResponse({"user": sess.user, "csrf": sess.csrf})
-    out.set_cookie(AUTH_COOKIE, token, max_age=IDLE_S, httponly=True, samesite="strict", secure=secure, path="/")
+    # The cookies live as long as a session can. AuthStore.get() ends it earlier when nobody works.
+    out.set_cookie(AUTH_COOKIE, token, max_age=ABSOLUTE_S, httponly=True, samesite="strict", secure=secure, path="/")
     # readable by the page on purpose: it sends the value back in X-CSRF-Token (double submit)
-    out.set_cookie(CSRF_COOKIE, sess.csrf, max_age=IDLE_S, httponly=False, samesite="strict", secure=secure,
+    out.set_cookie(CSRF_COOKIE, sess.csrf, max_age=ABSOLUTE_S, httponly=False, samesite="strict", secure=secure,
                    path="/")
     return out
 

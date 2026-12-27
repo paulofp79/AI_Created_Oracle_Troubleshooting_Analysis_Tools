@@ -1,8 +1,16 @@
-"""Login, roles, CSRF, cases, notes, users and audit."""
+"""Login, roles, CSRF, cases, notes, users, audit, and app.sh."""
+import os
+import re
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
 import pytest
 from fastapi.testclient import TestClient
 
-from conftest import PASSWORD
+from conftest import PASSWORD, ROOT
+from exatk.auth import AuthStore
 
 
 def test_every_api_call_needs_a_login(app):
@@ -134,3 +142,77 @@ def test_network_address_turns_https_on(monkeypatch):
     assert load_settings().tls and load_settings().secure_cookies
     monkeypatch.setenv("EXATK_TLS", "off")                       # behind a TLS proxy
     assert not load_settings().tls and load_settings().secure_cookies
+
+
+# ---- how long a login lasts ----------------------------------------------------------------------
+HOUR = 3600
+
+
+def seconds_of(cookie: str) -> int:
+    return int(re.search(r"max-age=(\d+)", cookie, re.I)[1])
+
+
+def test_the_browser_keeps_the_login_as_long_as_the_server_does(login, app):
+    api = login("ana")
+    cookies = api.post("/api/auth/login", {"username": "ana", "password": PASSWORD}).headers.get_list("set-cookie")
+    assert sorted(c.split("=")[0] for c in cookies) == ["exatk_auth", "exatk_csrf"]
+    assert {seconds_of(c) for c in cookies} == {24 * HOUR}
+
+
+def test_work_keeps_a_login_open_and_a_break_or_a_day_ends_it():
+    now = [0.0]
+    store = AuthStore(clock=lambda: now[0])
+    busy, _ = store.create("ana")
+    for hour in range(0, 24, 5):
+        now[0] = hour * HOUR
+        assert store.get(busy), f"still working after {hour} h"
+    now[0] = 24 * HOUR + 1
+    assert store.get(busy) is None
+    idle, _ = store.create("ana")
+    now[0] += 8 * HOUR + 1
+    assert store.get(idle) is None
+
+
+# ---- app.sh ----------------------------------------------------------------------------------------
+def tools(folder: Path, *without: str) -> str:
+    """A PATH with the usual commands, except some."""
+    folder.mkdir()
+    for d in ("/usr/local/bin", "/usr/bin", "/bin"):
+        for f in Path(d).glob("*"):
+            if f.name not in without and not (folder / f.name).exists():
+                (folder / f.name).symlink_to(f)
+    return str(folder)
+
+
+def app_sh(script: Path, *args: str, **env: str) -> subprocess.CompletedProcess:
+    return subprocess.run(["bash", str(script), *args], capture_output=True, text=True, timeout=50, env={**os.environ, **env}, input=PASSWORD + "\n")
+
+
+def test_the_server_starts_and_stops_without_the_setsid_command(tmp_path):
+    """macOS has no setsid."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {"PATH": tools(tmp_path / "bin", "setsid"), "EXATK_HOME": str(tmp_path / "home"), "EXATK_PORT": str(port), "EXATK_HOST": "127.0.0.1", "EXATK_PYTHON": sys.executable}
+    assert app_sh(ROOT / "app.sh", "set-password", **env).returncode == 0
+    try:
+        r = app_sh(ROOT / "app.sh", "start", **env)
+        assert r.returncode == 0 and "Started" in r.stdout, r.stdout + r.stderr
+        pid = int((tmp_path / "home" / "app.pid").read_text())
+        assert os.getsid(pid) == pid != os.getsid(0), "closing the terminal must not end the server"
+        assert "Health: OK" in app_sh(ROOT / "app.sh", "status", **env).stdout
+    finally:
+        assert "Stopped" in app_sh(ROOT / "app.sh", "stop", **env).stdout
+    assert app_sh(ROOT / "app.sh", "status", **env).returncode == 3
+
+
+def test_install_does_not_use_an_old_python_environment(tmp_path):
+    """The .venv of the tools before 1.0 can have a Python that is too old. It is the user's: say so, and leave it alone."""
+    (tmp_path / "app.sh").write_text((ROOT / "app.sh").read_text())
+    old = tmp_path / ".venv" / "bin" / "python"
+    old.parent.mkdir(parents=True)
+    old.write_text('#!/bin/sh\n[ "$1" = -V ] && { echo "Python 3.9.18"; exit 0; }\n[ "$1" = -c ] && exit 1\necho used >> "$0.log"\n')
+    old.chmod(0o755)
+    r = app_sh(tmp_path / "app.sh", "install", EXATK_BASE_PYTHON=sys.executable)
+    assert r.returncode == 1 and "Python 3.9.18" in r.stderr and "mv " in r.stderr, r.stdout + r.stderr
+    assert old.exists() and not Path(f"{old}.log").exists()
