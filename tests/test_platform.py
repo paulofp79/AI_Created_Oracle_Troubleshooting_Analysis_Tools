@@ -4,6 +4,7 @@ import re
 import socket
 import subprocess
 import sys
+import tokenize
 from pathlib import Path
 
 import pytest
@@ -216,3 +217,23 @@ def test_install_does_not_use_an_old_python_environment(tmp_path):
     r = app_sh(tmp_path / "app.sh", "install", EXATK_BASE_PYTHON=sys.executable)
     assert r.returncode == 1 and "Python 3.9.18" in r.stderr and "mv " in r.stderr, r.stdout + r.stderr
     assert old.exists() and not Path(f"{old}.log").exists()
+
+
+# ---- the oldest Python ----------------------------------------------------------------------------
+@pytest.mark.skipif(sys.version_info < (3, 12), reason="Python 3.11 refuses such code itself")
+def test_the_code_runs_on_python_3_11():
+    """Since 3.12 an f-string may use its own quote or a backslash inside {}. 3.11 cannot even load such a file."""
+    bad = []
+    for path in [p for d in ("exatk", "tools", "tests") for p in sorted((ROOT / d).rglob("*.py"))]:
+        quotes = []                                          # of the f-strings around the current token
+        with open(path, "rb") as f:
+            for t in tokenize.tokenize(f.readline):
+                quote = t.string.lstrip("rRbBfFuU")
+                if t.type in (tokenize.FSTRING_START, tokenize.STRING) and quotes:
+                    if any(len(q) == 1 and q == quote[0] for q in quotes) or (t.type == tokenize.STRING and "\\" in t.string):
+                        bad.append(f"{path.relative_to(ROOT)}:{t.start[0]}")
+                if t.type == tokenize.FSTRING_START:
+                    quotes.append(quote)
+                elif t.type == tokenize.FSTRING_END:
+                    quotes.pop()
+    assert bad == []

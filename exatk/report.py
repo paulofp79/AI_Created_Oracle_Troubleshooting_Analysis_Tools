@@ -152,7 +152,8 @@ def render(case: dict[str, Any], ov: dict[str, Any], notes: list[dict[str, Any]]
     here = sorted((f for f in active if inside(f)), key=lambda f: (f["mark"] != "cause", RANK[f["severity"]], f["t_from"] or 0))
     main, minor = [f for f in here if f["severity"] != "info" or f["mark"] == "cause"], [f for f in here if f["severity"] == "info" and f["mark"] != "cause"]
     hosts = sorted({h for r in runs.values() for h in (r["summary"] or {}).get("hosts", [])})
-    out = [f"<h1>{e(case['title'])}</h1><p class=muted>{e(' · '.join(x for x in (f'Case {case["id"]}', STATUS.get(case['status'], case['status']), case['system'], f'SR {case["sr"]}' if case['sr'] else '', f'owner {case["owner"]}') if x))}</p>"]
+    facts = (f"Case {case['id']}", STATUS.get(case["status"], case["status"]), case["system"], f"SR {case['sr']}" if case["sr"] else "", f"owner {case['owner']}")
+    out = [f"<h1>{e(case['title'])}</h1><p class=muted>{e(' · '.join(x for x in facts if x))}</p>"]
     if case["tags"]:
         out.append("<p>" + "".join(f"<span class=tag>{e(t)}</span>" for t in case["tags"]) + "</p>")
     if window:
@@ -178,7 +179,7 @@ def render(case: dict[str, Any], ov: dict[str, Any], notes: list[dict[str, Any]]
     if shown:
         out.append(_key_metrics(ov, stored, shown, active))
     if notes:
-        out.append("<h2>Notes</h2><div class=card>" + "".join(f"<div class=note><p class='muted small'><b>{e(n['author'])}</b>, {e(n['created_at'][:16].replace('T', ' '))} UTC{f' · about {e(span(n["t_from"], n["t_to"]))}' if n['t_from'] else ''}</p><div class=text>{e(n['body'])}</div></div>" for n in notes) + "</div>")
+        out.append("<h2>Notes</h2><div class=card>" + "".join(_note(n) for n in notes) + "</div>")
     out.append(_sources(ov, stored, files))
     ignored = len(ov["findings"]) - len(active)
     outside = sum(1 for f in active if not inside(f))
@@ -187,6 +188,11 @@ def render(case: dict[str, Any], ov: dict[str, Any], notes: list[dict[str, Any]]
     style = STYLE.read_text(encoding="utf-8")
     return ("<!DOCTYPE html>\n<html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
             f"<title>{e(case['title'])}</title><style>{style}</style></head><body><main>{''.join(out)}</main></body></html>\n")
+
+
+def _note(n: dict[str, Any]) -> str:
+    about = f" · about {e(span(n['t_from'], n['t_to']))}" if n["t_from"] else ""
+    return f"<div class=note><p class='muted small'><b>{e(n['author'])}</b>, {e(n['created_at'][:16].replace('T', ' '))} UTC{about}</p><div class=text>{e(n['body'])}</div></div>"
 
 
 def _timeline(findings: list[dict[str, Any]], shown: tuple[int, int]) -> str:
