@@ -5,6 +5,7 @@ import socket
 import subprocess
 import sys
 import tokenize
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -115,6 +116,15 @@ def test_audit_records_who_did_what(login):
     ana.call("DELETE", f"/api/cases/{cid}")
     entries = root.get("/api/audit", params={"case_id": cid}).json()["entries"]
     assert [(e["actor"], e["action"]) for e in entries] == [("ana", "case_deleted"), ("ana", "case_created")]
+    assert all(datetime.fromisoformat(e["ts"]).tzinfo for e in entries)
+
+
+def test_pages_read_time_fields_that_exist():
+    """An unknown field shows as an empty cell, not as an error: the audit log once had no times because of that."""
+    columns = set(re.findall(r"^\s+(\w+)\s+TEXT", (ROOT / "exatk/db/schema.sql").read_text(), re.M))
+    used = [(p.name, f) for p in sorted((ROOT / "static/js/pages").glob("*.js")) for f in re.findall(r"\bwhen\(\w+\.(\w+)\)", p.read_text())]
+    assert len(used) >= 8
+    assert [u for u in used if u[1] not in columns] == []
 
 
 def test_changing_the_password_ends_other_sessions(login):
